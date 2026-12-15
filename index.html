@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>深潜 · 像素肉鸽</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="game" width="384" height="216"></canvas>
+
+    <div id="hud" class="hud">
+      <div class="hud-left">
+        <div class="hp-wrap">
+          <div id="hearts" class="hearts"></div>
+        </div>
+        <div id="charms" class="charms"></div>
+      </div>
+      <div id="floorText" class="floor">第 1 层</div>
+      <div class="hud-right">
+        <span id="weaponText" class="weapon">短剑</span>
+        <span id="coinText" class="coins">◆ 0</span>
+        <span id="bestText" class="best">最佳 0</span>
+        <button id="muteBtn" class="mute" title="静音 (M)">♪</button>
+      </div>
+    </div>
+
+    <div id="bossBar" class="boss-bar hidden">
+      <span id="bossName" class="boss-name">深渊守卫</span>
+      <div class="boss-track"><i id="bossFill"></i></div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <div id="overlay" class="overlay">
+      <div id="titleScreen" class="screen">
+        <div class="kicker">PIXEL ROGUELIKE</div>
+        <h1>深潜</h1>
+        <p class="sub">无尽像素地牢 · 拾取 · 构筑 · 死亡 · 再来一次</p>
+        <div class="how">
+          <div><b>WASD</b><span>移动</span></div>
+          <div><b>鼠标 / 左键</b><span>瞄准 · 攻击</span></div>
+          <div><b>K / Shift</b><span>冲刺</span></div>
+          <div><b>E</b><span>祭坛 / 下楼</span></div>
+        </div>
+        <button id="startBtn" class="btn">开始潜入</button>
+        <p class="tip">每 5 层出现守卫 · 击杀后楼梯才会开启</p>
+      </div>
+
+      <div id="deathScreen" class="screen hidden">
+        <div class="kicker danger">RUN OVER</div>
+        <h2>你倒下了</h2>
+        <div id="deathStats" class="stats"></div>
+        <button id="restartBtn" class="btn">再来一次 <small>R</small></button>
+      </div>
+
+      <div id="pauseScreen" class="screen hidden">
+        <div class="kicker">PAUSED</div>
+        <h2>已暂停</h2>
+        <p class="sub">按 Esc / P 继续</p>
+      </div>
+
+      <div id="shopScreen" class="screen shop hidden">
+        <div class="kicker gold">ALTAR</div>
+        <h2>深渊祭坛</h2>
+        <p class="sub">用金币换取力量 · <span id="shopCoins">◆ 0</span></p>
+        <div id="shopList" class="shop-list"></div>
+      </div>
+    </div>
+  </div>
+  <div class="controls">
+    <span>WASD / 方向键 移动</span>
+    <span>鼠标瞄准 · 左键攻击</span>
+    <span>K / Shift 冲刺</span>
+    <span>E 互动</span>
+    <span>M 静音</span>
+    <span>Esc 暂停</span>
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
