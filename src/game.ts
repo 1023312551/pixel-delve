@@ -19,6 +19,7 @@ import { hasModifier, MODIFIERS } from './systems/modifiers';
 import { loadMeta, saveMeta, listSlots, firstEmptySlot, hasRun, loadRun, saveRun, clearRun, clearAllRuns, DEFAULT_SETTINGS, type Settings } from './systems/save';
 import { buildCodex } from './systems/codex';
 import { createRenderer } from './render/canvas';
+import { loadSprites } from './render/assets';
 import { render } from './render/world';
 import * as UI from './ui/dom';
 
@@ -26,6 +27,8 @@ const canvasEl = document.getElementById('game') as HTMLCanvasElement | null;
 if (!canvasEl) throw new Error('missing #game canvas');
 
 const { ctx } = createRenderer(canvasEl);
+// 载入预渲染精灵（缺图会自动回退到程序化像素画）
+loadSprites();
 const ui = UI.getUi();
 const state: GameState = createState();
 const player: Player = createPlayer();
@@ -827,6 +830,7 @@ interface DebugApi {
   setModifier: (id: string | null) => void;
   dash: () => void;
   setCharacter: (id: string) => void;
+  setPlayerCharacter: (id: string) => void;
   useSpecial: () => void;
   setWeapon: (id: string) => void;
   continueRun: (slot: number) => boolean;
@@ -866,6 +870,7 @@ if (typeof window !== 'undefined' && window.__PD_DEBUG__ === true) {
     },
     dash: startDash,
     setCharacter: (id: string) => { selectedCharacter = id; },
+    setPlayerCharacter: (id: string) => { player.charId = id; recompute(player); },
     useSpecial,
     setWeapon: (id: string) => { player.weaponId = id; recompute(player); },
     continueRun,

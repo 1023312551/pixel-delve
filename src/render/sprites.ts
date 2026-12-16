@@ -3,6 +3,7 @@
 import type { Enemy } from '../entities/types';
 import type { Player } from '../entities/player';
 import { rect, ellipse } from './canvas';
+import { drawSprite } from './assets';
 
 const OUTLINE = '#0a0714';
 
@@ -290,6 +291,27 @@ export function drawEnemies(ctx: CanvasRenderingContext2D, enemies: Enemy[], tim
     groundShadow(ctx, x, y + e.r + 1, e.r * 1.15);
     if (e.elite) drawEliteAura(ctx, x, y, e.r, time);
 
+    // 有对应的预渲染精灵就优先使用，否则回退到程序化像素画
+    const spriteName =
+      e.isBoss ? 'boss-eye' : e.kind === 'slime' ? 'enemy-slime' : e.kind === 'bat' ? 'enemy-bat' : null;
+    if (spriteName) {
+      // 受击白闪：叠加一层白色高光
+      const alpha = flash ? 0.7 : 1;
+      if (drawSprite(ctx, spriteName, x, y + e.r, false, alpha)) {
+        if (flash) {
+          ctx.globalAlpha = 0.5;
+          ellipse(ctx, x, y, e.r, e.r, '#ffffff');
+          ctx.globalAlpha = 1;
+        }
+        if (e.isBoss && (e.state === 'telegraph' || e.state === 'burstPrep')) {
+          ctx.globalAlpha = 0.22 + 0.22 * Math.sin(time * 20);
+          ellipse(ctx, x, y, 16, 16, '#ff4d6d');
+          ctx.globalAlpha = 1;
+        }
+        continue;
+      }
+    }
+
     if (e.isBoss) drawBoss(ctx, x, y, e, flash, time);
     else if (e.kind === 'slime') drawSlime(ctx, x, y, e, flash);
     else if (e.kind === 'bat') drawBat(ctx, x, y, e, flash);
@@ -298,6 +320,161 @@ export function drawEnemies(ctx: CanvasRenderingContext2D, enemies: Enemy[], tim
     else if (e.kind === 'splitter') drawSplitter(ctx, x, y, e, flash);
     else drawBrute(ctx, x, y, e, flash);
   }
+}
+
+/** 潜行者：轻装兜帽 + 长披风 */
+function drawRogueBody(ctx: CanvasRenderingContext2D, x: number, y: number, bob: number, stride: number, faceLeft: boolean, time: number): void {
+  const sway = Math.round(Math.sin(time * 4));
+  const back = faceLeft ? 1 : -1;
+  // 披风
+  rect(ctx, x - 3 + back, y - 3 + bob, 6, 9, OUTLINE);
+  rect(ctx, x - 2 + back, y - 2 + bob, 5, 8, '#241d44');
+  rect(ctx, x - 2 + sway + back, y - 1 + bob, 4, 6, '#3d3170');
+  rect(ctx, x - 1 + sway + back, y + bob, 3, 4, '#54479a');
+  // 腿
+  const l1 = Math.max(0, stride) * 2;
+  const l2 = Math.max(0, -stride) * 2;
+  rect(ctx, x - 3, y + 3 + bob - l1, 2, 3 + l1, '#1c1638');
+  rect(ctx, x + 1, y + 3 + bob - l2, 2, 3 + l2, '#1c1638');
+  // 皮甲
+  rect(ctx, x - 2, y - 2 + bob, 5, 6, OUTLINE);
+  rect(ctx, x - 1.5, y - 2 + bob, 4, 5, '#4a3d8a');
+  rect(ctx, x - 1.5, y - 2 + bob, 1.5, 5, '#7c6df0');
+  rect(ctx, x - 2, y + 2 + bob, 5, 1.2, '#2a1f4a');
+  rect(ctx, x - 0.5, y + 2 + bob, 1.5, 1.2, '#e8c060');
+  // 头
+  rect(ctx, x - 2, y - 7 + bob, 4, 4, '#f0dcc0');
+  rect(ctx, x - 2, y - 7 + bob, 1, 4, '#ffeede');
+  // 兜帽
+  rect(ctx, x - 3, y - 10 + bob, 6, 4, OUTLINE);
+  rect(ctx, x - 2.5, y - 9.5 + bob, 5, 3.5, '#6a56d0');
+  rect(ctx, x - 2.5, y - 9.5 + bob, 5, 1, '#9a8bff');
+  rect(ctx, x - 1, y - 11 + bob, 2, 1.5, '#6a56d0');
+}
+
+/** 守卫：厚重铠甲 + 大盾 + 头盔羽饰 */
+function drawGuardianBody(ctx: CanvasRenderingContext2D, x: number, y: number, bob: number, stride: number, faceLeft: boolean, _time: number): void {
+  const back = faceLeft ? 1 : -1;
+  // 腿（粗壮）
+  const l1 = Math.max(0, stride) * 1.5;
+  const l2 = Math.max(0, -stride) * 1.5;
+  rect(ctx, x - 3.5, y + 3 + bob - l1, 3, 3 + l1, '#2a3a30');
+  rect(ctx, x + 1, y + 3 + bob - l2, 3, 3 + l2, '#2a3a30');
+  // 厚重胸甲
+  rect(ctx, x - 3, y - 3 + bob, 7, 7, OUTLINE);
+  rect(ctx, x - 2.5, y - 2.5 + bob, 6, 6, '#3f8f6a');
+  rect(ctx, x - 2.5, y - 2.5 + bob, 2, 6, '#6fe3b4');
+  rect(ctx, x + 1.5, y - 1.5 + bob, 1.5, 5, '#2a6a4a');
+  // 护肩
+  rect(ctx, x - 4, y - 2.5 + bob, 2, 2, '#7ff0c8');
+  rect(ctx, x + 2, y - 2.5 + bob, 2, 2, '#7ff0c8');
+  // 头 + 全盔
+  rect(ctx, x - 2, y - 7 + bob, 4, 4, '#2a6a4a');
+  rect(ctx, x - 2, y - 7 + bob, 4, 1, '#6fe3b4');
+  // 头盔羽饰
+  rect(ctx, x - 0.5, y - 10 + bob, 1.5, 3, '#ff5d6c');
+  rect(ctx, x + back * 1, y - 9 + bob, 1.5, 2, '#ff8a95');
+  // 面甲缝隙（眼睛位置留给主函数）
+  rect(ctx, x - 2, y - 6.5 + bob, 4, 1, '#0a1a12');
+  // 大盾（身后侧）
+  rect(ctx, x - 6 + back, y - 3 + bob, 3, 7, OUTLINE);
+  rect(ctx, x - 5.5 + back, y - 2.5 + bob, 2, 6, '#4a6a8a');
+  rect(ctx, x - 5.5 + back, y - 2.5 + bob, 1, 6, '#7aa8cc');
+  ellipse(ctx, x - 4.5 + back, y + bob, 1, 1, '#e8c060');
+}
+
+/** 术士：尖顶大帽 + 长袍 + 漂浮法球 */
+function drawWarlockBody(ctx: CanvasRenderingContext2D, x: number, y: number, bob: number, stride: number, faceLeft: boolean, time: number): void {
+  const sway = Math.round(Math.sin(time * 3));
+  // 长袍（梯形，下摆宽）
+  rect(ctx, x - 4, y - 2 + bob, 9, 8, OUTLINE);
+  rect(ctx, x - 3.5, y - 2 + bob, 8, 7, '#5a2d66');
+  rect(ctx, x - 3.5, y - 2 + bob, 2, 7, '#8f4fb5');
+  rect(ctx, x - 5 + sway, y + 4 + bob, 10, 1.5, '#3a1a44');
+  rect(ctx, x - 4 + sway, y + 4 + bob, 8, 1, '#b87bff');
+  // 袍摆随步伐
+  const hem = Math.round(stride * 1.5);
+  rect(ctx, x - 5 + hem, y + 5 + bob, 10, 1, '#5a2d66');
+  // 头
+  rect(ctx, x - 1.5, y - 6 + bob, 3, 3, '#e0c9b0');
+  // 尖顶大帽
+  rect(ctx, x - 3, y - 9 + bob, 6, 2, '#2a1030');
+  rect(ctx, x - 2.5, y - 9 + bob, 5, 1.5, '#8e4fb5');
+  rect(ctx, x - 1.5, y - 12 + bob, 3, 3, '#2a1030');
+  rect(ctx, x - 1, y - 13 + bob, 2, 1.5, '#8e4fb5');
+  rect(ctx, x + sway * 0.5, y - 14 + bob, 1, 1, '#b87bff');
+  // 帽檐发光
+  rect(ctx, x - 3, y - 8.5 + bob, 6, 0.8, '#b87bff');
+  // 漂浮法球
+  const orbY = y - 2 + Math.sin(time * 3) * 1.5;
+  ctx.globalAlpha = 0.4;
+  ellipse(ctx, x + (faceLeft ? -5 : 5), orbY, 2.5, 2.5, '#ff7bd5');
+  ctx.globalAlpha = 1;
+  ellipse(ctx, x + (faceLeft ? -5 : 5), orbY, 1.3, 1.3, '#ffd0f0');
+}
+
+/** 游侠：羽毛帽 + 皮衣 + 背后箭袋 */
+function drawRangerBody(ctx: CanvasRenderingContext2D, x: number, y: number, bob: number, stride: number, faceLeft: boolean, time: number): void {
+  const back = faceLeft ? 1 : -1;
+  const sway = Math.round(Math.sin(time * 4));
+  // 背后的箭袋
+  rect(ctx, x - 2 + back * 2.5, y - 3 + bob, 2, 7, OUTLINE);
+  rect(ctx, x - 1.5 + back * 2.5, y - 2.5 + bob, 1.5, 6, '#6a4a2a');
+  // 箭羽
+  rect(ctx, x - 1.5 + back * 2.5, y - 5 + bob, 1.5, 1.5, '#6fd6ff');
+  // 腿
+  const l1 = Math.max(0, stride) * 2;
+  const l2 = Math.max(0, -stride) * 2;
+  rect(ctx, x - 2.5, y + 3 + bob - l1, 2, 3 + l1, '#3a2a1a');
+  rect(ctx, x + 0.5, y + 3 + bob - l2, 2, 3 + l2, '#3a2a1a');
+  // 皮衣
+  rect(ctx, x - 2, y - 2 + bob, 5, 6, OUTLINE);
+  rect(ctx, x - 1.5, y - 2 + bob, 4, 5, '#2a6a6a');
+  rect(ctx, x - 1.5, y - 2 + bob, 1.5, 5, '#4ac0c0');
+  rect(ctx, x - 2, y + 2 + bob, 5, 1, '#1a4a4a');
+  // 头
+  rect(ctx, x - 2, y - 7 + bob, 4, 4, '#e0c4a0');
+  // 羽毛帽
+  rect(ctx, x - 3, y - 8.5 + bob, 6, 2, OUTLINE);
+  rect(ctx, x - 2.5, y - 8 + bob, 5, 1.5, '#2a6a6a');
+  rect(ctx, x - 2.5, y - 8 + bob, 5, 0.5, '#6fe3b4');
+  // 长羽毛
+  rect(ctx, x + back * 2, y - 11 + bob, 2, 3, '#6fe3b4');
+  rect(ctx, x + back * 3, y - 12 + bob + sway * 0.3, 1.5, 2, '#4ac0c0');
+}
+
+/** 狂战士：赤裸上身 + 战纹 + 兽皮 + 战斧纹饰 */
+function drawBerserkerBody(ctx: CanvasRenderingContext2D, x: number, y: number, bob: number, stride: number, faceLeft: boolean, _time: number): void {
+  const back = faceLeft ? 1 : -1;
+  // 兽皮披肩（身后）
+  rect(ctx, x - 3 + back, y - 3 + bob, 6, 5, OUTLINE);
+  rect(ctx, x - 2.5 + back, y - 2.5 + bob, 5, 4, '#5a3a1a');
+  // 腿（粗壮）
+  const l1 = Math.max(0, stride) * 2;
+  const l2 = Math.max(0, -stride) * 2;
+  rect(ctx, x - 3, y + 3 + bob - l1, 2.5, 3 + l1, '#5a2a18');
+  rect(ctx, x + 0.5, y + 3 + bob - l2, 2.5, 3 + l2, '#5a2a18');
+  // 赤裸上身（肌肉）
+  rect(ctx, x - 2.5, y - 2 + bob, 6, 6, OUTLINE);
+  rect(ctx, x - 2, y - 2 + bob, 5, 5, '#e8663a');
+  rect(ctx, x - 2, y - 2 + bob, 2, 5, '#ff9d6b');
+  rect(ctx, x + 1, y - 1 + bob, 1.5, 4, '#a8462a');
+  // 腹肌/胸肌分线
+  rect(ctx, x - 1, y + bob, 2, 0.8, '#a8462a');
+  rect(ctx, x - 1, y + 2 + bob, 2, 0.8, '#a8462a');
+  // 战纹（红色）
+  rect(ctx, x - 2, y - 1 + bob, 1, 3, '#ff2b2b');
+  rect(ctx, x + 1.5, y + bob, 1, 2, '#ff2b2b');
+  // 头
+  rect(ctx, x - 2, y - 7 + bob, 4, 4, '#ff9d6b');
+  rect(ctx, x - 2, y - 7 + bob, 1, 4, '#ffc09a');
+  // 莫西干头
+  rect(ctx, x - 0.5, y - 10 + bob, 1.5, 3, '#ff2b2b');
+  rect(ctx, x - 1.5, y - 8 + bob, 1, 1.5, '#a8462a');
+  rect(ctx, x + 1, y - 8 + bob, 1, 1.5, '#a8462a');
+  // 獠牙
+  rect(ctx, x - 1, y - 4 + bob, 1, 1, '#fff');
+  rect(ctx, x + 0.5, y - 4 + bob, 1, 1, '#fff');
 }
 
 export function drawPlayer(ctx: CanvasRenderingContext2D, p: Player, time: number): void {
@@ -313,54 +490,24 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, p: Player, time: numbe
 
   groundShadow(ctx, x, y + 7, 5);
 
-  // 披风（身后，分层褶皱）
-  const sway = Math.round(Math.sin(time * 4));
-  const back = faceLeft ? 1 : -1;
-  rect(ctx, x - 3 + back, y - 3 + bob, 6, 9, OUTLINE);
-  rect(ctx, x - 2 + back, y - 2 + bob, 5, 8, '#241d44');
-  rect(ctx, x - 2 + sway + back, y - 1 + bob, 4, 6, '#3d3170');
-  rect(ctx, x - 1 + sway + back, y + bob, 3, 4, '#54479a');
-  rect(ctx, x - 2 + back, y + 6 + bob, 1, 1, '#241d44');
-  rect(ctx, x + 1 + back, y + 6 + bob, 1, 1, '#241d44');
-
-  // 腿与靴子
-  const l1 = Math.max(0, stride) * 2;
-  const l2 = Math.max(0, -stride) * 2;
-  rect(ctx, x - 3, y + 3 + bob - l1, 2, 3 + l1, '#1c1638');
-  rect(ctx, x - 3, y + 5 + bob - l1, 2, 1.5, '#0f0b22');
-  rect(ctx, x + 1, y + 3 + bob - l2, 2, 3 + l2, '#1c1638');
-  rect(ctx, x + 1, y + 5 + bob - l2, 2, 1.5, '#0f0b22');
-
-  // 胸甲
-  rect(ctx, x - 2, y - 2 + bob, 5, 6, OUTLINE);
-  rect(ctx, x - 1.5, y - 2 + bob, 4, 5, '#5a4ac0');
-  rect(ctx, x - 1.5, y - 2 + bob, 1.5, 5, '#8f7bff');
-  rect(ctx, x + 1.5, y - 1 + bob, 1, 4, '#3a2f8a');
-  rect(ctx, x - 1, y - 2 + bob, 3, 1, '#a99bff');
-  rect(ctx, x - 2, y + 2 + bob, 5, 1.2, '#2a1f4a');
-  rect(ctx, x - 0.5, y + 2 + bob, 1.5, 1.2, '#e8c060');
-
-  // 头与脸
-  rect(ctx, x - 1, y - 3 + bob, 2, 1, '#d8b898');
-  rect(ctx, x - 2, y - 7 + bob, 4, 4, '#f0dcc0');
-  rect(ctx, x - 2, y - 7 + bob, 1, 4, '#ffeede');
-  rect(ctx, x + 1, y - 7 + bob, 1, 4, '#c9a882');
-
-  // 兜帽
-  rect(ctx, x - 3, y - 10 + bob, 6, 4, OUTLINE);
-  rect(ctx, x - 2.5, y - 9.5 + bob, 5, 3.5, '#6a56d0');
-  rect(ctx, x - 2.5, y - 9.5 + bob, 5, 1, '#9a8bff');
-  rect(ctx, x - 1, y - 11 + bob, 2, 1.5, '#6a56d0');
-  rect(ctx, x - 3, y - 8 + bob, 1, 2.5, '#5a48b8');
-  rect(ctx, x + 2, y - 8 + bob, 1, 2.5, '#5a48b8');
-
-  // 眼睛：瞳孔跟随瞄准方向
-  rect(ctx, x - 1.5, y - 6 + bob, 1.4, 1.4, '#1a1430');
-  rect(ctx, x + 0.3, y - 6 + bob, 1.4, 1.4, '#1a1430');
-  const ox = Math.max(-1, Math.min(1, ax)) * 0.45;
-  const oy = Math.max(-1, Math.min(1, ay)) * 0.45;
-  rect(ctx, x - 1.2 + ox, y - 5.7 + bob + oy, 0.8, 0.8, '#7ff0ff');
-  rect(ctx, x + 0.6 + ox, y - 5.7 + bob + oy, 0.8, 0.8, '#7ff0ff');
+  // 优先使用预渲染精灵；缺失时回退到程序化像素画
+  const spriteName = `player-${p.charId}`;
+  const alpha = p.invuln > 0 ? 0.6 : 1;
+  if (!drawSprite(ctx, spriteName, x, y + 6 + bob, faceLeft, alpha)) {
+    switch (p.charId) {
+      case 'guardian': drawGuardianBody(ctx, x, y, bob, stride, faceLeft, time); break;
+      case 'warlock': drawWarlockBody(ctx, x, y, bob, stride, faceLeft, time); break;
+      case 'ranger': drawRangerBody(ctx, x, y, bob, stride, faceLeft, time); break;
+      case 'berserker': drawBerserkerBody(ctx, x, y, bob, stride, faceLeft, time); break;
+      default: drawRogueBody(ctx, x, y, bob, stride, faceLeft, time); break;
+    }
+    // 回退造型时补上眼睛
+    const eyeY = y - 6 + bob;
+    const ox = Math.max(-1, Math.min(1, ax)) * 0.45;
+    const oy = Math.max(-1, Math.min(1, ay)) * 0.45;
+    rect(ctx, x - 1.2 + ox, eyeY + 0.3 + oy, 0.9, 0.9, '#7ff0ff');
+    rect(ctx, x + 0.6 + ox, eyeY + 0.3 + oy, 0.9, 0.9, '#7ff0ff');
+  }
 
   // 手中的剑：待机指向瞄准方向，攻击时沿挥砍弧线摆动
   let swingProg = 0;
