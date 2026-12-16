@@ -95,6 +95,12 @@ export interface WeaponDef {
   lifesteal: number;
   /** 价格系数 */
   tier: number;
+  /** 远程武器：攻击发射投射物 */
+  ranged?: boolean;
+  /** 投射物颜色 */
+  projColor?: string;
+  /** 投射物速度 */
+  projSpeed?: number;
 }
 
 export const WEAPONS: WeaponDef[] = [
@@ -106,6 +112,8 @@ export const WEAPONS: WeaponDef[] = [
   { id: 'scythe', name: '巨镰', desc: '大范围横扫，带吸血', damageMult: 1.4, rangeMult: 1.3, arc: 2.2, attackSpeedMult: 0.8, knockback: 70, color: '#c8b0ff', lifesteal: 0.8, tier: 3 },
   { id: 'rapier', name: '细剑', desc: '高速高暴击的刺击', damageMult: 0.85, rangeMult: 1.2, arc: 0.9, attackSpeedMult: 1.5, knockback: 40, color: '#ffffff', lifesteal: 0, tier: 3 },
   { id: 'voidfang', name: '深渊之牙', desc: '传说武器：全能且吸血', damageMult: 1.6, rangeMult: 1.35, arc: 1.5, attackSpeedMult: 1.2, knockback: 80, color: '#b48cff', lifesteal: 1.2, tier: 4 },
+  { id: 'staff', name: '奥术法杖', desc: '远程发射魔法弹', damageMult: 1.1, rangeMult: 1.4, arc: 0.3, attackSpeedMult: 0.9, knockback: 20, color: '#ff9be0', lifesteal: 0, tier: 2, ranged: true, projColor: '#ff9be0', projSpeed: 150 },
+  { id: 'bow', name: '游侠长弓', desc: '远程射击，射程极远', damageMult: 1.15, rangeMult: 1.6, arc: 0.25, attackSpeedMult: 1.1, knockback: 25, color: '#6fe3b4', lifesteal: 0, tier: 2, ranged: true, projColor: '#9cf0b6', projSpeed: 220 },
 ];
 
 export const WEAPON_BY_ID: Record<string, WeaponDef> = Object.fromEntries(WEAPONS.map((w) => [w.id, w]));

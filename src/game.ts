@@ -44,8 +44,8 @@ let selectedCharacter = 'rogue';
 const CHARACTER_STARTING_WEAPON: Record<string, string> = {
   rogue: 'dagger',
   guardian: 'warhammer',
-  warlock: 'scythe',
-  ranger: 'spear',
+  warlock: 'staff',
+  ranger: 'bow',
   berserker: 'longsword',
 };
 

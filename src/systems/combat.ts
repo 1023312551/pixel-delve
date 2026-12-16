@@ -5,6 +5,7 @@ import { rand, angleDiff, dist as distance } from '../core/math';
 import type { Dungeon } from '../world/dungeon';
 import { moveBox, collidesBox, unstickBox, isWall as wallAt } from '../world/collision';
 import type { Player } from '../entities/player';
+import { WEAPON_BY_ID } from '../entities/player';
 import type { Enemy, Projectile, Pickup } from '../entities/types';
 import { AudioFX } from '../core/audio';
 import type { Effects } from './effects';
@@ -40,7 +41,29 @@ export function playerAttack(ctx: CombatContext): void {
   p.swingAngle = p.angle;
   AudioFX.swing();
 
-  // 主力挥砍：使用武器定义的扇形宽度
+  const wp = WEAPON_BY_ID[p.weaponId];
+  if (wp?.ranged) {
+    // 远程武器：发射投射物
+    const dmg = p.stats.damage * rand(0.95, 1.05);
+    const speed = wp.projSpeed ?? 160;
+    ctx.projectiles.push({
+      x: p.x + Math.cos(p.angle) * 6,
+      y: p.y + Math.sin(p.angle) * 6,
+      vx: Math.cos(p.angle) * speed,
+      vy: Math.sin(p.angle) * speed,
+      r: wp.id === 'bow' ? 2 : 3.5,
+      dmg,
+      color: wp.projColor ?? '#ffffff',
+      life: 2.2,
+      dead: false,
+      fromPlayer: true,
+      pierce: wp.id === 'bow' ? 1 : 0,
+    });
+    AudioFX.tone(wp.id === 'bow' ? 720 : 420, 0.08, 'triangle', 0.03, wp.id === 'bow' ? 200 : -120);
+    return;
+  }
+
+  // 近战：使用武器定义的扇形宽度
   swingArc(ctx, p.angle, p.stats.arc);
   // 回响箭袋：向两侧额外射出剑气
   for (let i = 1; i <= p.stats.extraShots; i++) {
@@ -191,6 +214,23 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
     }
 
     if (pr.life <= 0 || wallAt(ctx.dungeon, pr.x, pr.y)) { pr.dead = true; continue; }
+
+    if (pr.fromPlayer) {
+      // 玩家投射物：命中敌人
+      for (const e of ctx.enemies) {
+        if (e.dead) continue;
+        if (distance(pr.x, pr.y, e.x, e.y) < pr.r + e.r) {
+          const crit = Math.random() < ctx.player.stats.crit;
+          hitEnemy(ctx, e, pr.dmg * (crit ? ctx.player.stats.critMult : 1), crit);
+          spawnParticles(ctx.fx, pr.x, pr.y, pr.color, 4);
+          if ((pr.pierce ?? 0) > 0) pr.pierce = (pr.pierce ?? 0) - 1;
+          else pr.dead = true;
+          break;
+        }
+      }
+      continue;
+    }
+
     if (distance(pr.x, pr.y, ctx.player.x, ctx.player.y) < pr.r + 4) {
       pr.dead = true;
       ctx.lastHitSource = { x: pr.x, y: pr.y };
@@ -198,6 +238,7 @@ export function updateProjectiles(ctx: CombatContext, dt: number): void {
       spawnParticles(ctx.fx, pr.x, pr.y, pr.color, 4);
     }
   }
+  ctx.projectiles.splice(0, ctx.projectiles.length, ...ctx.projectiles.filter((p) => !p.dead));
 }
 
 export function updatePickups(ctx: CombatContext, dt: number): void {

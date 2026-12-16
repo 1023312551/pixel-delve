@@ -509,7 +509,7 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, p: Player, time: numbe
     rect(ctx, x + 0.6 + ox, eyeY + 0.3 + oy, 0.9, 0.9, '#7ff0ff');
   }
 
-  // 手中的剑：待机指向瞄准方向，攻击时沿挥砍弧线摆动
+  // 武器：按武器类型绘制不同外观
   let swingProg = 0;
   let bladeAngle: number;
   if (p.attackTimer > 0) {
@@ -518,21 +518,133 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, p: Player, time: numbe
   } else {
     bladeAngle = aim + Math.sin(time * 3) * 0.06;
   }
-  const bx = Math.cos(bladeAngle);
-  const by = Math.sin(bladeAngle);
   const pivotX = x + (faceLeft ? -0.5 : 0.5);
   const pivotY = y + bob + 1;
-  const bladeLen = p.stats.range * 0.5;
+  drawWeapon(ctx, p.weaponId, pivotX, pivotY, bladeAngle, p.stats.range * 0.5, swingProg);
 
+  // 近战渐变弧形刀光（远程武器不画）
+  if (p.attackTimer > 0 && !isRangedWeapon(p.weaponId)) {
+    const a0 = p.swingAngle - 1.1 + swingProg * 2.2;
+    const fade = 1 - swingProg * 0.5;
+    ctx.globalAlpha = 0.3 * fade;
+    ctx.strokeStyle = '#8f7bff';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.stats.range * 0.62, a0 - 0.7, a0);
+    ctx.stroke();
+    ctx.globalAlpha = 0.9 * fade;
+    ctx.strokeStyle = '#e8f4ff';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.stats.range * 0.66, a0 - 0.55, a0);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+}
+
+const RANGED_WEAPONS = new Set(['staff', 'bow']);
+function isRangedWeapon(id: string): boolean {
+  return RANGED_WEAPONS.has(id);
+}
+
+/** 按武器类型画出不同的手持外观 */
+function drawWeapon(ctx: CanvasRenderingContext2D, weaponId: string, pivotX: number, pivotY: number, angle: number, len: number, swingProg: number): void {
+  const bx = Math.cos(angle);
+  const by = Math.sin(angle);
+
+  if (weaponId === 'staff') {
+    // 法杖：木杆 + 顶端发光法球
+    const tipX = pivotX + bx * (len + 4);
+    const tipY = pivotY + by * (len + 4);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#4a3018';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(pivotX - bx * 3, pivotY - by * 3);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+    // 法球
+    ctx.globalAlpha = 0.4;
+    ellipse(ctx, tipX, tipY, 4, 4, '#ff9be0');
+    ctx.globalAlpha = 1;
+    ellipse(ctx, tipX, tipY, 2.2, 2.2, '#ff9be0');
+    ellipse(ctx, tipX - 0.5, tipY - 0.5, 1, 1, '#ffffff');
+    // 环绕魔光
+    if (swingProg > 0) {
+      ctx.globalAlpha = 0.6 * (1 - swingProg);
+      ellipse(ctx, tipX, tipY, 6, 6, '#ffd0f0');
+      ctx.globalAlpha = 1;
+    }
+    return;
+  }
+
+  if (weaponId === 'bow') {
+    // 弓：弧形弓身 + 弓弦
+    const cx = pivotX + bx * 5;
+    const cy = pivotY + by * 5;
+    const perpX = -by;
+    const perpY = bx;
+    ctx.strokeStyle = '#6a4a2a';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 6, angle - 1.1, angle + 1.1);
+    ctx.stroke();
+    // 弓弦
+    ctx.strokeStyle = '#c8c0b0';
+    ctx.lineWidth = 0.7;
+    const e1x = cx + Math.cos(angle - 1.1) * 6;
+    const e1y = cy + Math.sin(angle - 1.1) * 6;
+    const e2x = cx + Math.cos(angle + 1.1) * 6;
+    const e2y = cy + Math.sin(angle + 1.1) * 6;
+    ctx.beginPath();
+    ctx.moveTo(e1x, e1y);
+    ctx.lineTo(e2x, e2y);
+    ctx.stroke();
+    void perpX; void perpY;
+    return;
+  }
+
+  if (weaponId === 'warhammer') {
+    // 战锤：粗杆 + 方块锤头
+    const tipX = pivotX + bx * (len * 0.7);
+    const tipY = pivotY + by * (len * 0.7);
+    ctx.strokeStyle = '#5a3a1a';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(pivotX, pivotY);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+    rect(ctx, tipX - 3, tipY - 3, 6, 6, '#8a6a4a');
+    rect(ctx, tipX - 3, tipY - 3, 6, 2, '#b89a7a');
+    return;
+  }
+
+  if (weaponId === 'dagger') {
+    // 双匕：短小的双刃
+    for (const side of [-1, 1]) {
+      const tipX = pivotX + bx * (len * 0.5) + -by * side * 2;
+      const tipY = pivotY + by * (len * 0.5) + bx * side * 2;
+      ctx.strokeStyle = '#d8f3ff';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(pivotX, pivotY);
+      ctx.lineTo(tipX, tipY);
+      ctx.stroke();
+    }
+    return;
+  }
+
+  // 通用剑类：剑柄 + 护手 + 两段剑身
   rect(ctx, pivotX - bx * 2 - 0.7, pivotY - by * 2 - 0.7, 1.6, 1.6, '#3a2a1a');
   const gx = pivotX + bx * 1.2;
   const gy = pivotY + by * 1.2;
   rect(ctx, gx - by * 2 - 0.5, gy + bx * 2 - 0.5, 1, 1, '#e8c060');
   rect(ctx, gx + by * 2 - 0.5, gy - bx * 2 - 0.5, 1, 1, '#e8c060');
-  const midX = pivotX + bx * bladeLen * 0.6;
-  const midY = pivotY + by * bladeLen * 0.6;
-  const tipX = pivotX + bx * bladeLen;
-  const tipY = pivotY + by * bladeLen;
+  const midX = pivotX + bx * len * 0.6;
+  const midY = pivotY + by * len * 0.6;
+  const tipX = pivotX + bx * len;
+  const tipY = pivotY + by * len;
   ctx.lineCap = 'round';
   ctx.strokeStyle = '#2a2050';
   ctx.lineWidth = 2.4;
@@ -556,23 +668,4 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, p: Player, time: numbe
   ctx.globalAlpha = swingProg > 0 ? 0.9 : 0.5;
   ellipse(ctx, tipX, tipY, 1.3, 1.3, '#cfeaff');
   ctx.globalAlpha = 1;
-
-  // 渐变弧形刀光
-  if (p.attackTimer > 0) {
-    const a0 = p.swingAngle - 1.1 + swingProg * 2.2;
-    const fade = 1 - swingProg * 0.5;
-    ctx.globalAlpha = 0.3 * fade;
-    ctx.strokeStyle = '#8f7bff';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.stats.range * 0.62, a0 - 0.7, a0);
-    ctx.stroke();
-    ctx.globalAlpha = 0.9 * fade;
-    ctx.strokeStyle = '#e8f4ff';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.stats.range * 0.66, a0 - 0.55, a0);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-  }
 }

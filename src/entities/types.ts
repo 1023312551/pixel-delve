@@ -48,6 +48,10 @@ export interface Projectile {
   dead: boolean;
   /** 剩余反弹次数（镜面回廊修饰） */
   bouncesLeft?: number;
+  /** 玩家发射的投射物：命中敌人而非玩家 */
+  fromPlayer?: boolean;
+  /** 玩家投射物的穿透剩余次数 */
+  pierce?: number;
 }
 
 export interface Particle {
