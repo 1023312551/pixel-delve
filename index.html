@@ -39,14 +39,45 @@
         <div class="kicker">PIXEL ROGUELIKE</div>
         <h1>深潜</h1>
         <p class="sub">无尽像素地牢 · 拾取 · 构筑 · 死亡 · 再来一次</p>
+        <p class="pick-label">选择角色</p>
+        <div id="characterList" class="character-list"></div>
         <div class="how">
           <div><b>WASD</b><span>移动</span></div>
           <div><b>鼠标 / 左键</b><span>瞄准 · 攻击</span></div>
           <div><b>K / Shift</b><span>冲刺</span></div>
-          <div><b>E</b><span>祭坛 / 下楼</span></div>
+          <div><b>Q</b><span>专属技能</span></div>
         </div>
-        <button id="startBtn" class="btn">开始潜入</button>
+        <div class="title-actions">
+          <button id="startBtn" class="btn">开始潜入</button>
+          <button id="settingsBtn" class="btn btn-ghost">设置</button>
+          <button id="codexBtn" class="btn btn-ghost">图鉴</button>
+        </div>
+        <div id="slotList" class="slot-list"></div>
         <p class="tip">每 5 层出现守卫 · 击杀后楼梯才会开启</p>
+      </div>
+
+      <div id="settingsScreen" class="screen settings hidden">
+        <div class="kicker">OPTIONS</div>
+        <h2>设置</h2>
+        <div class="settings-list">
+          <label class="setting-row">
+            <span>主音量 <b id="volumeVal">70%</b></span>
+            <input id="volumeRange" type="range" min="0" max="100" value="70">
+          </label>
+          <label class="setting-row">
+            <span>音效音量 <b id="sfxVal">80%</b></span>
+            <input id="sfxRange" type="range" min="0" max="100" value="80">
+          </label>
+          <label class="setting-row">
+            <span>显示操作提示</span>
+            <input id="hintsToggle" type="checkbox" checked>
+          </label>
+          <div class="setting-row">
+            <span>存档</span>
+            <button id="clearSavesBtn" class="btn btn-danger">清除所有存档</button>
+          </div>
+        </div>
+        <button id="settingsCloseBtn" class="btn">返回</button>
       </div>
 
       <div id="deathScreen" class="screen hidden">
@@ -60,6 +91,15 @@
         <div class="kicker">PAUSED</div>
         <h2>已暂停</h2>
         <p class="sub">按 Esc / P 继续</p>
+        <button id="pauseCodexBtn" class="btn btn-ghost">查看图鉴</button>
+      </div>
+
+      <div id="codexScreen" class="screen codex hidden">
+        <div class="kicker">CODEX</div>
+        <h2>图鉴</h2>
+        <div id="codexTabs" class="codex-tabs"></div>
+        <div id="codexGrid" class="codex-grid"></div>
+        <button id="codexCloseBtn" class="btn">返回</button>
       </div>
 
       <div id="shopScreen" class="screen shop hidden">
@@ -79,6 +119,6 @@
     <span>Esc 暂停</span>
   </div>
 </div>
-<script src="game.js"></script>
+<script type="module" src="/src/game.ts"></script>
 </body>
 </html>

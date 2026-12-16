@@ -9,6 +9,8 @@
   // ============================================================
   const VIEW_W = 384;
   const VIEW_H = 216;
+  // 内部以 2 倍分辨率渲染，画面更细腻平滑
+  const RENDER_SCALE = 2;
   const TILE = 12;
   const MAP_W = 44;
   const MAP_H = 30;
@@ -35,8 +37,11 @@
   // 画布
   // ============================================================
   const canvas = document.getElementById('game');
+  canvas.width = VIEW_W * RENDER_SCALE;
+  canvas.height = VIEW_H * RENDER_SCALE;
   const ctx = canvas.getContext('2d');
-  ctx.imageSmoothingEnabled = false;
+  // 高分辨率渲染：开启平滑，画面更细腻
+  ctx.imageSmoothingEnabled = true;
 
   const $ = (id) => document.getElementById(id);
   const ui = {
@@ -105,13 +110,14 @@
   const key = (e) => (e.key === ' ' ? 'space' : e.key.toLowerCase());
 
   // 鼠标：位置用画布内坐标（与渲染分辨率一致），左键攻击，按住持续攻击
-  const mouse = { x: VIEW_W / 2, y: VIEW_H / 2, down: false };
+  const mouse = { x: VIEW_W / 2, y: VIEW_H / 2, down: false, active: false };
 
   function updateMouseFromEvent(e) {
     const r = canvas.getBoundingClientRect();
     if (!r.width || !r.height) return;
     mouse.x = ((e.clientX - r.left) / r.width) * VIEW_W;
     mouse.y = ((e.clientY - r.top) / r.height) * VIEW_H;
+    mouse.active = true;
   }
 
   canvas.addEventListener('mousemove', updateMouseFromEvent);
@@ -309,6 +315,7 @@
 
     player.x = start.x;
     player.y = start.y;
+    if (collides(player)) unstick(player);
 
     spawnEnemies(startRoom, stairsRoom);
     scatterCoins();
@@ -397,6 +404,21 @@
   function moveEntity(e, dx, dy) {
     if (dx) { e.x += dx; if (collides(e)) e.x -= dx; }
     if (dy) { e.y += dy; if (collides(e)) e.y -= dy; }
+  }
+
+  // 卡墙脱困：螺旋式搜索附近最近的空地，把实体挪过去
+  function unstick(e) {
+    const ox = e.x, oy = e.y;
+    for (let radius = 2; radius <= TILE * 3; radius += 2) {
+      for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) {
+        e.x = ox + Math.cos(a) * radius;
+        e.y = oy + Math.sin(a) * radius;
+        if (!collides(e)) return true;
+      }
+    }
+    e.x = ox;
+    e.y = oy;
+    return false;
   }
 
   function circleRadius(e) { return e.r; }
@@ -544,9 +566,11 @@
     hitFlash = Math.max(hitFlash, dmg >= 2 ? 0.35 : 0.22);
     const away = Math.atan2(p.y - (lastHitSource?.y ?? p.y), p.x - (lastHitSource?.x ?? p.x));
     if (lastHitSource) {
-      p.x += Math.cos(away) * 6;
-      p.y += Math.sin(away) * 6;
+      // 击退必须走带碰撞的移动，否则会把玩家推进墙里卡死
+      moveEntity(p, Math.cos(away) * 6, Math.sin(away) * 6);
     }
+    // 脱困保护：万一处于墙内（例如被生成在墙里），推回最近的可站立位置
+    if (collides(p)) unstick(p);
     AudioFX.hurt();
     spawnParticles(p.x, p.y, '#ff6b6b', 10);
     addText(p.x, p.y - 12, heartLoss >= 1 ? '♥ -1' : '♥ -½', '#ff8a8a');
@@ -632,8 +656,12 @@
       p.moving = false;
     }
 
-    // 朝向始终跟随鼠标（世界坐标 = 摄像机 + 画面坐标）
-    p.angle = Math.atan2(mouse.y + cam.y - p.y, mouse.x + cam.x - p.x);
+    // 朝向：默认跟随鼠标；纯键盘玩家（鼠标从未移动）则按移动方向瞄准
+    if (mouse.active || !p.moving) {
+      p.angle = Math.atan2(mouse.y + cam.y - p.y, mouse.x + cam.x - p.x);
+    } else {
+      p.angle = Math.atan2(iy, ix);
+    }
 
     let speed = p.stats.moveSpeed;
     let mx = ix, my = iy;
@@ -920,16 +948,45 @@
         const t = tileAt(tx, ty);
         const px = tx * TILE;
         const py = ty * TILE;
+        const h = hash2(tx, ty);
         if (t === 1) {
-          const h = hash2(tx, ty);
-          rect(px, py, TILE, TILE, h < 0.5 ? '#1e1933' : '#221d3a');
-          if (h > 0.86) rect(px + 4, py + 5, 2, 2, '#2b2547');
-          else if (h < 0.1) rect(px + 7, py + 3, 1, 3, '#191528');
+          // 地面：深色石板 + 细微纹理
+          rect(px, py, TILE, TILE, h < 0.5 ? '#1c1730' : '#201a37');
+          if (h > 0.82) {
+            rect(px + 3, py + 4, 3, 2, '#2a2244');
+            rect(px + 4, py + 3, 1, 4, '#2a2244');
+          } else if (h < 0.12) {
+            rect(px + 6, py + 5, 2, 1, '#151127');
+          }
+          // 砖缝
+          rect(px, py, TILE, 1, '#151127');
+          rect(px, py, 1, TILE, '#151127');
         } else {
-          rect(px, py, TILE, TILE, '#0b0916');
-          if (tileAt(tx, ty + 1) === 1) {
-            rect(px, py + TILE - 2, TILE, 2, '#332b58');
-            rect(px, py + TILE - 3, TILE, 1, '#241f40');
+          // 墙面：有立体感的石砖
+          const openBelow = tileAt(tx, ty + 1) === 1;
+          const openSide = tileAt(tx + 1, ty) === 1 || tileAt(tx - 1, ty) === 1;
+          rect(px, py, TILE, TILE, '#0a0814');
+          // 石砖本体
+          const brick = h < 0.5 ? '#26203f' : '#2c2549';
+          rect(px + 1, py + 1, TILE - 2, TILE - 2, brick);
+          // 顶部受光
+          rect(px + 1, py + 1, TILE - 2, 2, '#3b3360');
+          // 砖缝错位
+          rect(px + 5, py + 1, 1, TILE - 2, '#171327');
+          rect(px + 1, py + 6, TILE - 2, 1, '#171327');
+          // 底部阴影
+          rect(px + 1, py + TILE - 3, TILE - 2, 2, '#0a0814');
+
+          if (openBelow) {
+            // 与地面相接的墙基：亮边 + 投影
+            rect(px, py + TILE - 3, TILE, 2, '#453b6e');
+            rect(px, py + TILE - 4, TILE, 1, '#5a4f88');
+            ctx.globalAlpha = 0.35;
+            rect(px, py + TILE - 1, TILE, 1, '#000');
+            ctx.globalAlpha = 1;
+          }
+          if (openSide) {
+            rect(px + (tileAt(tx + 1, ty) === 1 ? TILE - 2 : 0), py + 1, 2, TILE - 2, '#3b3360');
           }
         }
       }
@@ -940,14 +997,27 @@
     const s = dungeon.stairs;
     const locked = dungeon.isBossFloor && boss && !boss.dead;
     const pulse = 0.5 + 0.5 * Math.sin(time * 4);
-    rect(s.x - 7, s.y - 6, 14, 12, '#12101f');
     const c = locked ? '#ff4d6d' : '#6fe3b4';
-    for (let i = 0; i < 3; i++) {
-      rect(s.x - 6 + i, s.y - 4 + i * 3, 12 - i * 2, 2, i === 2 ? c : '#3b3560');
-    }
-    ctx.globalAlpha = 0.25 + pulse * 0.3;
-    rect(s.x - 9, s.y - 9, 18, 18, c);
+
+    // 发光底盘
+    ctx.globalAlpha = 0.2 + pulse * 0.25;
+    ellipse(s.x, s.y + 2, 12, 5, c);
     ctx.globalAlpha = 1;
+
+    // 台阶
+    for (let i = 0; i < 3; i++) {
+      const w = 14 - i * 3;
+      const y = s.y + 4 - i * 3;
+      rect(s.x - w / 2, y, w, 3, '#12101f');
+      rect(s.x - w / 2, y, w, 1, i === 2 ? c : '#4a4177');
+    }
+    // 边框
+    rect(s.x - 7, s.y - 1, 14, 1, '#2a2444');
+    rect(s.x - 1, s.y - 6, 2, 4, c);
+    ctx.globalAlpha = 0.5 + pulse * 0.5;
+    rect(s.x - 1, s.y - 7, 2, 1, '#ffffff');
+    ctx.globalAlpha = 1;
+
     if (dist(player.x, player.y, s.x, s.y) < 20) {
       ctx.fillStyle = c;
       ctx.font = 'bold 7px "Courier New", monospace';
@@ -961,17 +1031,26 @@
     const a = dungeon.altar;
     if (!a) return;
     const pulse = 0.5 + 0.5 * Math.sin(time * 3);
-    rect(a.x - 5, a.y - 2, 10, 7, '#2a2140');
-    rect(a.x - 4, a.y - 6, 8, 5, '#4a3a78');
-    ctx.globalAlpha = 0.3 + pulse * 0.35;
-    rect(a.x - 4, a.y - 9, 8, 3, '#b48cff');
+
+    // 石台
+    rect(a.x - 6, a.y + 1, 12, 5, '#171226');
+    rect(a.x - 6, a.y + 1, 12, 1, '#3a2f5c');
+    rect(a.x - 4, a.y - 3, 8, 5, '#2e2450');
+    rect(a.x - 4, a.y - 3, 8, 1, '#4a3a78');
+    // 悬浮的水晶
+    const cy = a.y - 7 + Math.sin(time * 2) * 1.5;
+    ctx.globalAlpha = 0.25 + pulse * 0.35;
+    ellipse(a.x, cy, 6, 6, '#b48cff');
     ctx.globalAlpha = 1;
-    rect(a.x - 1, a.y - 8, 2, 2, '#e0ccff');
+    rect(a.x - 1, cy - 3, 2, 6, '#d8c6ff');
+    rect(a.x - 2, cy - 1, 4, 3, '#b48cff');
+    rect(a.x - 1, cy - 2, 1, 3, '#ffffff');
+
     if (dist(player.x, player.y, a.x, a.y) < 22) {
       ctx.fillStyle = '#d8c6ff';
       ctx.font = 'bold 7px "Courier New", monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('按 E 献祭', a.x, a.y - 13);
+      ctx.fillText('按 E 献祭', a.x, a.y - 14);
       ctx.textAlign = 'left';
     }
   }
@@ -980,14 +1059,23 @@
     for (const it of pickups) {
       const bob = Math.sin(it.bob) * 1.5;
       if (it.kind === 'coin') {
-        rect(it.x - 2, it.y - 2 + bob, 4, 4, '#f2c14e');
-        rect(it.x - 1, it.y - 3 + bob, 2, 1, '#fff2c0');
-        rect(it.x - 1, it.y + 2 + bob, 2, 1, '#a67c1e');
+        // 发光金币
+        ctx.globalAlpha = 0.3;
+        ellipse(it.x, it.y + bob, 4, 4, '#f2c14e');
+        ctx.globalAlpha = 1;
+        ellipse(it.x, it.y + bob, 2.5, 2.5, '#c99a2e');
+        ellipse(it.x, it.y + bob, 1.8, 1.8, '#f2c14e');
+        rect(it.x - 1, it.y - 1 + bob, 1, 1, '#fff6d0');
       } else {
-        rect(it.x - 3, it.y - 2 + bob, 2, 2, '#ff6b6b');
-        rect(it.x + 1, it.y - 2 + bob, 2, 2, '#ff6b6b');
-        rect(it.x - 2, it.y + bob, 4, 2, '#ff6b6b');
-        rect(it.x - 1, it.y + 2 + bob, 2, 1, '#ff6b6b');
+        // 发光红心
+        ctx.globalAlpha = 0.3;
+        ellipse(it.x, it.y + bob, 5, 5, '#ff4d6d');
+        ctx.globalAlpha = 1;
+        rect(it.x - 3, it.y - 2 + bob, 2, 2, '#ff4d6d');
+        rect(it.x + 1, it.y - 2 + bob, 2, 2, '#ff4d6d');
+        rect(it.x - 2, it.y + bob, 4, 2, '#ff4d6d');
+        rect(it.x - 1, it.y + 2 + bob, 2, 1, '#ff4d6d');
+        rect(it.x - 1, it.y - 2 + bob, 1, 1, '#ffd0d8');
       }
     }
   }
@@ -1203,77 +1291,161 @@
     const x = Math.round(p.x);
     const y = Math.round(p.y);
     const bob = p.moving ? Math.round(Math.sin(p.walkT)) : 0;
-    const faceLeft = Math.cos(p.angle) < 0;
     const stride = p.moving ? Math.sin(p.walkT) : 0;
+    const aim = p.angle;
+    const ax = Math.cos(aim), ay = Math.sin(aim);
+    const faceLeft = ax < 0;
 
-    groundShadow(x, y + 6, 5);
+    groundShadow(x, y + 7, 5);
 
-    // 披风（身后飘动，带描边）
-    const capeSway = Math.round(Math.sin(time * 4) * 1);
-    rect(x - 3 - (faceLeft ? 0 : 1), y - 1 + bob, 5 + capeSway, 6, OUTLINE);
-    rect(x - 2.5 - (faceLeft ? 0 : 1), y - 1 + bob, 4 + capeSway, 5, '#2b2450');
-    rect(x - 2 - (faceLeft ? 0 : 1), y + bob, 3 + capeSway, 4, '#463a84');
-    // 披风下摆破损
-    rect(x - 2, y + 4 + bob, 1.5, 1.5, '#2b2450');
-    rect(x + 1, y + 4 + bob, 1.5, 1, '#2b2450');
+    // ---------- 披风（身后，分层褶皱 + 破损下摆）----------
+    const sway = Math.round(Math.sin(time * 4) * 1);
+    const back = faceLeft ? 1 : -1; // 披风朝身后
+    rect(x - 3 + back, y - 3 + bob, 6, 9, OUTLINE);
+    rect(x - 2 + back, y - 2 + bob, 5, 8, '#241d44');
+    rect(x - 2 + sway + back, y - 1 + bob, 4, 6, '#3d3170');
+    rect(x - 1 + sway + back, y + bob, 3, 4, '#54479a');
+    rect(x - 2 + back, y + 6 + bob, 1, 1, '#241d44');
+    rect(x + 1 + back, y + 6 + bob, 1, 1, '#241d44');
 
-    // 身体（护甲）
-    rect(x - 2, y - 1 + bob, 4, 4.5, OUTLINE);
-    rect(x - 1.5, y - 1 + bob, 3, 4, '#6a5ad8');
-    rect(x - 1.5, y - 1 + bob, 1, 4, '#a99bff');
-    rect(x - 1, y + 2 + bob, 2, 1, '#e8d9c0');
+    // ---------- 腿与靴子（走动时交替）----------
+    const l1 = Math.max(0, stride) * 2;
+    const l2 = Math.max(0, -stride) * 2;
+    rect(x - 3, y + 3 + bob - l1, 2, 3 + l1, '#1c1638');
+    rect(x - 3, y + 5 + bob - l1, 2, 1.5, '#0f0b22');
+    rect(x + 1, y + 3 + bob - l2, 2, 3 + l2, '#1c1638');
+    rect(x + 1, y + 5 + bob - l2, 2, 1.5, '#0f0b22');
 
-    // 头
-    rect(x - 2, y - 6 + bob, 4, 4, '#f0dcc0');
-    rect(x - 2, y - 6 + bob, 1, 4, '#ffeede');
-    // 兜帽（描边 + 高光）
-    rect(x - 3, y - 9 + bob, 6, 3, OUTLINE);
-    rect(x - 2.5, y - 8.5 + bob, 5, 2.5, '#7a68e0');
-    rect(x - 2.5, y - 8.5 + bob, 5, 1, '#a99bff');
-    rect(x - 3, y - 7 + bob, 1.5, 3, '#7a68e0');
-    rect(x + 2, y - 7 + bob, 1.5, 3, '#7a68e0');
+    // ---------- 躯干 / 胸甲 ----------
+    rect(x - 2, y - 2 + bob, 5, 6, OUTLINE);
+    rect(x - 1.5, y - 2 + bob, 4, 5, '#5a4ac0');
+    rect(x - 1.5, y - 2 + bob, 1.5, 5, '#8f7bff');   // 受光面
+    rect(x + 1.5, y - 1 + bob, 1, 4, '#3a2f8a');      // 阴影面
+    rect(x - 1, y - 2 + bob, 3, 1, '#a99bff');        // 领口
+    // 腰带与扣
+    rect(x - 2, y + 2 + bob, 5, 1.2, '#2a1f4a');
+    rect(x - 0.5, y + 2 + bob, 1.5, 1.2, '#e8c060');
 
-    // 眼睛（朝向鼠标方向，发光）
-    const ex = faceLeft ? x - 1.5 : x + 0.5;
-    rect(ex, y - 5 + bob, 1.2, 1.2, '#1a1430');
-    rect(faceLeft ? x + 0.5 : x - 1.5, y - 5 + bob, 1.2, 1.2, '#1a1430');
+    // ---------- 头与脸 ----------
+    rect(x - 1, y - 3 + bob, 2, 1, '#d8b898'); // 脖子
+    rect(x - 2, y - 7 + bob, 4, 4, '#f0dcc0');
+    rect(x - 2, y - 7 + bob, 1, 4, '#ffeede'); // 受光
+    rect(x + 1, y - 7 + bob, 1, 4, '#c9a882'); // 阴影
 
-    // 腿（走动时交替）
-    const l1 = Math.max(0, stride) * 1.5;
-    const l2 = Math.max(0, -stride) * 1.5;
-    rect(x - 3, y + 3.5 + bob - l1, 2, 2.5 + l1, '#2a2050');
-    rect(x + 1, y + 3.5 + bob - l2, 2, 2.5 + l2, '#2a2050');
+    // ---------- 兜帽 ----------
+    rect(x - 3, y - 10 + bob, 6, 4, OUTLINE);
+    rect(x - 2.5, y - 9.5 + bob, 5, 3.5, '#6a56d0');
+    rect(x - 2.5, y - 9.5 + bob, 5, 1, '#9a8bff'); // 顶部高光
+    rect(x - 1, y - 11 + bob, 2, 1.5, '#6a56d0');  // 帽尖
+    rect(x - 3, y - 8 + bob, 1, 2.5, '#5a48b8');
+    rect(x + 2, y - 8 + bob, 1, 2.5, '#5a48b8');
 
-    // 武器挥砍（沿鼠标方向的弧形刀光）
+    // ---------- 眼睛：瞳孔跟随瞄准方向 ----------
+    rect(x - 1.5, y - 6 + bob, 1.4, 1.4, '#1a1430');
+    rect(x + 0.3, y - 6 + bob, 1.4, 1.4, '#1a1430');
+    const ox = clamp(ax, -1, 1) * 0.45;
+    const oy = clamp(ay, -1, 1) * 0.45;
+    rect(x - 1.2 + ox, y - 5.7 + bob + oy, 0.8, 0.8, '#7ff0ff');
+    rect(x + 0.6 + ox, y - 5.7 + bob + oy, 0.8, 0.8, '#7ff0ff');
+
+    // ---------- 手中的剑 ----------
+    // 待机指向瞄准方向；攻击时沿挥砍弧线摆动
+    let bladeAngle = aim;
+    let swingProg = 0;
     if (p.attackTimer > 0) {
-      const prog = 1 - p.attackTimer / 0.16;
+      swingProg = 1 - p.attackTimer / 0.16;
+      // 从瞄准角 -1.1 扫到 +1.1，与刀光弧一致
+      bladeAngle = p.swingAngle - 1.1 + swingProg * 2.2;
+    } else {
+      // 待机时轻微呼吸摆动
+      bladeAngle = aim + Math.sin(time * 3) * 0.06;
+    }
+
+    const bx = Math.cos(bladeAngle);
+    const by = Math.sin(bladeAngle);
+    const pivotX = x + (faceLeft ? -0.5 : 0.5);
+    const pivotY = y + bob + 1;
+    const bladeLen = p.stats.range * 0.5;
+
+    // 剑柄
+    rect(pivotX - bx * 2 - 0.7, pivotY - by * 2 - 0.7, 1.6, 1.6, '#3a2a1a');
+    // 护手（垂直于剑身）
+    const gx = pivotX + bx * 1.2, gy = pivotY + by * 1.2;
+    rect(gx - by * 2 - 0.5, gy + bx * 2 - 0.5, 1, 1, '#e8c060');
+    rect(gx + by * 2 - 0.5, gy - bx * 2 - 0.5, 1, 1, '#e8c060');
+    // 剑身：两段，末端收窄
+    const midX = pivotX + bx * bladeLen * 0.6;
+    const midY = pivotY + by * bladeLen * 0.6;
+    const tipX = pivotX + bx * bladeLen;
+    const tipY = pivotY + by * bladeLen;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#2a2050';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+    // 剑身亮面
+    ctx.strokeStyle = swingProg > 0 ? '#ffffff' : '#e8f0ff';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(midX, midY);
+    ctx.stroke();
+    // 剑尖
+    ctx.strokeStyle = '#bfe6ff';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(midX, midY);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+    // 剑尖微光
+    ctx.globalAlpha = swingProg > 0 ? 0.9 : 0.5;
+    ellipse(tipX, tipY, 1.3, 1.3, '#cfeaff');
+    ctx.globalAlpha = 1;
+
+    // ---------- 武器挥砍：渐变弧形刀光 ----------
+    if (p.attackTimer > 0) {
+      const prog = swingProg;
       const a0 = p.swingAngle - 1.1 + prog * 2.2;
-      ctx.globalAlpha = 0.85 * (1 - prog * 0.6);
-      for (let i = 0; i < 7; i++) {
-        const a = a0 - i * 0.09;
-        const rr = p.stats.range * 0.55 + i * 1.6;
-        const sx = p.x + Math.cos(a) * rr;
-        const sy = p.y + Math.sin(a) * rr;
-        const sz = 3.2 - i * 0.38;
-        rect(sx - sz / 2, sy - sz / 2, sz, sz, i < 3 ? '#ffffff' : (i % 2 ? '#d8f3ff' : '#9b8bff'));
-      }
+      const fade = 1 - prog * 0.5;
+      ctx.globalAlpha = 0.3 * fade;
+      ctx.strokeStyle = '#8f7bff';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.stats.range * 0.62, a0 - 0.7, a0);
+      ctx.stroke();
+      ctx.globalAlpha = 0.9 * fade;
+      ctx.strokeStyle = '#e8f4ff';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.stats.range * 0.66, a0 - 0.55, a0);
+      ctx.stroke();
       ctx.globalAlpha = 1;
     }
   }
 
   function drawProjectiles() {
     for (const pr of projectiles) {
-      ctx.globalAlpha = 0.35;
-      rect(pr.x - pr.r - 1, pr.y - pr.r - 1, pr.r * 2 + 2, pr.r * 2 + 2, pr.color);
+      // 外层光晕
+      ctx.globalAlpha = 0.25;
+      ellipse(pr.x, pr.y, pr.r + 3, pr.r + 3, pr.color);
+      ctx.globalAlpha = 0.5;
+      ellipse(pr.x, pr.y, pr.r + 1, pr.r + 1, pr.color);
       ctx.globalAlpha = 1;
-      rect(pr.x - pr.r + 1, pr.y - pr.r + 1, pr.r * 2 - 2, pr.r * 2 - 2, '#ffffff');
+      // 核心
+      ellipse(pr.x, pr.y, pr.r, pr.r, pr.color);
+      ellipse(pr.x, pr.y, pr.r * 0.55, pr.r * 0.55, '#ffffff');
     }
   }
 
   function drawParticles() {
     for (const pt of particles) {
       ctx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1);
-      rect(pt.x, pt.y, pt.size, pt.size, pt.color);
+      // 发光粒子
+      ellipse(pt.x, pt.y, pt.size * 1.6, pt.size * 1.6, pt.color);
+      rect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size, '#ffffff');
     }
     ctx.globalAlpha = 1;
   }
@@ -1293,6 +1465,7 @@
   }
 
   function render() {
+    ctx.setTransform(RENDER_SCALE, 0, 0, RENDER_SCALE, 0, 0);
     ctx.fillStyle = '#05040a';
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 
@@ -1314,12 +1487,8 @@
     drawTexts();
     ctx.restore();
 
-    // 暗角
-    const grad = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, VIEW_H * 0.35, VIEW_W / 2, VIEW_H / 2, VIEW_W * 0.7);
-    grad.addColorStop(0, 'rgba(0,0,0,0)');
-    grad.addColorStop(1, 'rgba(0,0,0,0.55)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    // 动态光照：多层柔光叠加出有氛围的明暗
+    drawLighting();
 
     // 受击红色闪光
     if (hitFlash > 0) {
@@ -1328,6 +1497,54 @@
       ctx.fillRect(0, 0, VIEW_W, VIEW_H);
       ctx.globalAlpha = 1;
     }
+  }
+
+  // 柔和的径向光斑
+  function softLight(cx, cy, radius, color, alpha) {
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+    g.addColorStop(0, color);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function drawLighting() {
+    const px = player.x - cam.x;
+    const py = player.y - cam.y;
+
+    // 玩家周围的冷色微光
+    softLight(px, py, 90, 'rgba(120,110,255,0.55)', 0.3);
+    // 暖色核心光（很弱，只做微微提亮）
+    softLight(px, py, 34, 'rgba(255,220,180,0.6)', 0.12);
+
+    // 楼梯处的光（封印时红、开启时青绿）
+    const s = dungeon.stairs;
+    const locked = dungeon.isBossFloor && boss && !boss.dead;
+    softLight(s.x - cam.x, s.y - cam.y, 46, locked ? 'rgba(255,70,110,0.8)' : 'rgba(110,227,180,0.8)', 0.3);
+
+    // 祭坛的紫色光
+    if (dungeon.altar) {
+      const a = dungeon.altar;
+      const pulse = 0.5 + 0.5 * Math.sin(time * 3);
+      softLight(a.x - cam.x, a.y - cam.y, 50, 'rgba(180,140,255,0.9)', 0.25 + pulse * 0.15);
+    }
+
+    // Boss 的暗红光晕
+    if (boss && !boss.dead) {
+      softLight(boss.x - cam.x, boss.y - cam.y, 70, 'rgba(255,60,90,0.9)', 0.3 + 0.1 * Math.sin(time * 4));
+    }
+
+    // 整体压暗 + 中心保留，形成深渊氛围
+    const vg = ctx.createRadialGradient(px, py, VIEW_H * 0.28, px, py, VIEW_W * 0.62);
+    vg.addColorStop(0, 'rgba(3,2,8,0)');
+    vg.addColorStop(0.55, 'rgba(3,2,8,0.35)');
+    vg.addColorStop(1, 'rgba(3,2,8,0.82)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
 
   // ============================================================
@@ -1569,6 +1786,7 @@
   if (typeof window !== 'undefined' && window.__PD_DEBUG__ === true) {
     window.__PD_DEBUG__ = {
       startRun, nextFloor, openShop, closeShop, buyItem, rollShop, hurtPlayer, interact,
+      collides, unstick,
       step(dt) { update(dt); render(); },
       keys,
       mouse,
