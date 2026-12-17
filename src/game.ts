@@ -1,6 +1,6 @@
 // 游戏装配与主循环：把各模块接起来，管理模式切换与事件
 
-import { VIEW_W, VIEW_H, RENDER_SCALE, BOSS_EVERY, MAP_W, MAP_H, TILE, FULL_HEART } from './core/constants';
+import { VIEW_W, VIEW_H, RENDER_SCALE, BOSS_EVERY, MAP_W, MAP_H, TILE } from './core/constants';
 import { clamp, dist, rand } from './core/math';
 import { bindInput, mouse, keys, isDown, anyDown, clearKeys, type Mouse } from './core/input';
 import { AudioFX } from './core/audio';
@@ -16,6 +16,8 @@ import { createEffects, spawnParticles, addText, updateEffects, shake } from './
 import { rollShop, buyItem } from './systems/shop';
 import { rollRelics, grantRelic } from './systems/relics';
 import { hasModifier, MODIFIERS } from './systems/modifiers';
+import { rollTheme, getTheme } from './systems/themes';
+import { rollCurse, grantCurse } from './systems/curses';
 import { loadMeta, saveMeta, listSlots, firstEmptySlot, hasRun, loadRun, saveRun, clearRun, clearAllRuns, DEFAULT_SETTINGS, type Settings } from './systems/save';
 import { buildCodex } from './systems/codex';
 import { createRenderer } from './render/canvas';
@@ -111,6 +113,16 @@ function generateFloor(): void {
   const spawned = spawnEnemies(d, state.floorNum, startRoom, stairsRoom);
   let enemies = spawned.enemies;
 
+  // 局主题对敌人生效（整局统一基调）
+  const theme = getTheme(state.themeId);
+  if (theme.id !== 'abyss') {
+    for (const e of enemies) {
+      e.hp *= theme.enemyHpMult;
+      e.maxHp *= theme.enemyHpMult;
+      e.speed *= theme.enemySpeedMult;
+    }
+  }
+
   // 楼层修饰对生成的敌人生效
   const mod = d.modifier;
   if (hasModifier(mod, 'horde')) {
@@ -169,9 +181,9 @@ function nextFloor(): void {
   player.hp = Math.min(player.maxHp, player.hp + 1); // 下楼回复半颗心
   AudioFX.stairs();
   generateFloor();
-  if (currentSlot >= 0) saveRun(currentSlot, player, state.floorNum, state.kills, state.runTime);
+  if (currentSlot >= 0) saveRun(currentSlot, player, state.floorNum, state.kills, state.runTime, state.themeId);
   showToast(`第 ${state.floorNum} 层` + (state.dungeon?.isBossFloor ? ' · 守卫层' : ''));
-  UI.updateHud(ui, player, state.floorNum, state.bestFloor, state.boss, Boolean(state.dungeon?.isBossFloor));
+  refreshHud();
 }
 
 function startRun(): void {
@@ -182,6 +194,7 @@ function startRun(): void {
   clearRun(currentSlot); // 新开一局，覆盖该槽位
   player.charms = {};
   player.relics = [];
+  player.curses = [];
   player.charId = selectedCharacter;
   player.weaponId = CHARACTER_STARTING_WEAPON[selectedCharacter] ?? 'shortsword';
   player.coins = 0;
@@ -201,6 +214,8 @@ function startRun(): void {
   state.runTime = 0;
   state.hitFlash = 0;
   state.lastHitSource = null;
+  // 每局随机一个世界主题
+  state.themeId = rollTheme().id;
   state.mode = 'playing';
   UI.resetHudCache();
   generateFloor();
@@ -208,8 +223,9 @@ function startRun(): void {
   saveRun(currentSlot, player, state.floorNum, state.kills, state.runTime);
   UI.hideOverlay(ui);
   updateCamera(player.x, player.y);
-  UI.updateHud(ui, player, state.floorNum, state.bestFloor, state.boss, Boolean(state.dungeon?.isBossFloor));
-  showToast('第 1 层 · 深入裂隙');
+  const theme = getTheme(state.themeId);
+  refreshHud();
+  showToast(`主题：${theme.name} · ${theme.desc}`);
 }
 
 /** 找到最旧的存档槽位（用于新局覆盖） */
@@ -236,6 +252,7 @@ function continueRun(slot: number): boolean {
   player.weaponId = run.weaponId;
   player.charms = { ...run.charms };
   player.relics = [...run.relics];
+  player.curses = run.curses ? [...run.curses] : [];
   player.coins = run.coins;
   player.invuln = 0;
   player.dashCd = 0;
@@ -248,6 +265,7 @@ function continueRun(slot: number): boolean {
   recompute(player);
   player.hp = clamp(run.hp, 1, player.maxHp);
 
+  if (run.themeId) state.themeId = run.themeId;
   state.floorNum = run.floorNum;
   state.kills = run.kills;
   state.runTime = run.runTime;
@@ -258,7 +276,7 @@ function continueRun(slot: number): boolean {
   generateFloor();
   UI.hideOverlay(ui);
   updateCamera(player.x, player.y);
-  UI.updateHud(ui, player, state.floorNum, state.bestFloor, state.boss, Boolean(state.dungeon?.isBossFloor));
+  refreshHud();
   showToast(`继续 · 第 ${state.floorNum} 层`);
   return true;
 }
@@ -281,7 +299,7 @@ function die(): void {
     weapon: WEAPON_BY_ID[player.weaponId]?.name ?? '短剑', time: `${mm}:${ss}`, best: state.bestFloor,
   });
   UI.showScreen(ui, ui.deathScreen);
-  UI.updateHud(ui, player, state.floorNum, state.bestFloor, state.boss, Boolean(state.dungeon?.isBossFloor));
+  refreshHud();
 }
 
 // ============================================================
@@ -333,17 +351,15 @@ function triggerEvent(): void {
     AudioFX.heart();
     showToast('祝福祭坛：回满生命' + (relic ? ` · 遗物「${relic.name}」` : ''));
   } else {
-    // 诅咒：交换代价，先给好处再扣血
-    const [relic] = rollRelics(player, 1);
-    if (relic) grantRelic(player, relic.id);
+    // 诅咒神龛：承受一个诅咒（强力增益 + 代价）
+    const curse = rollCurse();
+    grantCurse(player, curse.id);
     recompute(player);
-    const cost = FULL_HEART;
-    player.hp = Math.max(1, player.hp - cost);
     AudioFX.hurt();
     shake(fx, 0.3, 3);
-    showToast(`诅咒神龛：获得「${relic?.name ?? '力量'}」，失去 1 颗心`);
+    showToast(`诅咒「${curse.name}」：${curse.boon}，代价 ${curse.bane}`);
   }
-  UI.updateHud(ui, player, state.floorNum, state.bestFloor, state.boss, Boolean(state.dungeon?.isBossFloor));
+  refreshHud();
 }
 
 function openShop(): void {
@@ -351,7 +367,7 @@ function openShop(): void {
   state.shopItems = rollShop(player, state.floorNum);
   renderShop();
   UI.showScreen(ui, ui.shopScreen);
-  if (currentSlot >= 0) saveRun(currentSlot, player, state.floorNum, state.kills, state.runTime);
+  if (currentSlot >= 0) saveRun(currentSlot, player, state.floorNum, state.kills, state.runTime, state.themeId);
   AudioFX.tone(420, 0.12, 'sine', 0.04, 120);
 }
 
@@ -359,7 +375,7 @@ function closeShop(): void {
   if (state.mode !== 'shop') return;
   state.mode = 'playing';
   UI.hideOverlay(ui);
-  UI.updateHud(ui, player, state.floorNum, state.bestFloor, state.boss, Boolean(state.dungeon?.isBossFloor));
+  refreshHud();
 }
 
 function renderShop(): void {
@@ -369,7 +385,7 @@ function renderShop(): void {
       AudioFX.buy();
       showToast('获得：' + (it?.name ?? ''));
       renderShop();
-      UI.updateHud(ui, player, state.floorNum, state.bestFloor, state.boss, Boolean(state.dungeon?.isBossFloor));
+      refreshHud();
     }
   }, closeShop);
 }
@@ -378,7 +394,7 @@ function togglePause(): void {
   if (state.mode === 'playing') {
     state.mode = 'paused';
     UI.showScreen(ui, ui.pauseScreen);
-    if (currentSlot >= 0) saveRun(currentSlot, player, state.floorNum, state.kills, state.runTime);
+    if (currentSlot >= 0) saveRun(currentSlot, player, state.floorNum, state.kills, state.runTime, state.themeId);
   } else if (state.mode === 'paused') {
     state.mode = 'playing';
     UI.hideOverlay(ui);
@@ -400,6 +416,12 @@ function toggleMute(): void {
 
 function showToast(msg: string): void {
   state.toastTimer = UI.showToast(ui, msg);
+}
+
+/** 刷新 HUD（带本局主题显示） */
+function refreshHud(): void {
+  const theme = getTheme(state.themeId);
+  UI.updateHud(ui, player, state.floorNum, state.bestFloor, state.boss, Boolean(state.dungeon?.isBossFloor), { name: theme.name, color: theme.color });
 }
 
 // ============================================================
@@ -656,7 +678,7 @@ function update(dt: number): void {
   state.hitFlash = hitFlash.value = Math.max(0, hitFlash.value - dt);
 
   updateCamera(player.x, player.y);
-  UI.updateHud(ui, player, state.floorNum, state.bestFloor, state.boss, Boolean(state.dungeon?.isBossFloor));
+  refreshHud();
 }
 
 function draw(): void {
@@ -805,7 +827,7 @@ ui.codexBtn.addEventListener('click', () => openCodex('title'));
 ui.pauseCodexBtn.addEventListener('click', () => openCodex('pause'));
 ui.saveQuitBtn.addEventListener('click', () => {
   // 保存当前进度并回到标题界面
-  if (currentSlot >= 0) saveRun(currentSlot, player, state.floorNum, state.kills, state.runTime);
+  if (currentSlot >= 0) saveRun(currentSlot, player, state.floorNum, state.kills, state.runTime, state.themeId);
   state.mode = 'title';
   refreshSlots();
   UI.showScreen(ui, ui.titleScreen);

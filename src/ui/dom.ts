@@ -17,6 +17,7 @@ export interface Ui {
   hearts: HTMLElement;
   charms: HTMLElement;
   floorText: HTMLElement;
+  themeText: HTMLElement;
   weaponText: HTMLElement;
   coinText: HTMLElement;
   bestText: HTMLElement;
@@ -59,6 +60,7 @@ export function getUi(): Ui {
     hearts: $('hearts'),
     charms: $('charms'),
     floorText: $('floorText'),
+    themeText: $('themeText'),
     weaponText: $('weaponText'),
     coinText: $('coinText'),
     bestText: $('bestText'),
@@ -148,10 +150,15 @@ export function updateHud(
   bestFloor: number,
   boss: { hp: number; maxHp: number } | null,
   isBossFloor: boolean,
+  theme?: { name: string; color: string },
 ): void {
   updateHearts(ui, player);
   updateCharms(ui, player);
   ui.floorText.textContent = `第 ${floorNum} 层`;
+  if (theme) {
+    ui.themeText.textContent = theme.name;
+    ui.themeText.style.color = theme.color;
+  }
   ui.weaponText.textContent = WEAPON_BY_ID[player.weaponId]?.name ?? '短剑';
   ui.coinText.textContent = '◆ ' + player.coins;
   ui.bestText.textContent = '最佳 ' + bestFloor;

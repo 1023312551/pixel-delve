@@ -26,6 +26,8 @@ export interface GameState {
   shopItems: ShopItem[];
   bestFloor: number;
   toastTimer: number;
+  /** 本局主题 id */
+  themeId: string;
 }
 
 export function createState(): GameState {
@@ -49,5 +51,6 @@ export function createState(): GameState {
     shopItems: [],
     bestFloor: 0,
     toastTimer: 0,
+    themeId: 'abyss',
   };
 }

@@ -176,6 +176,7 @@ export interface Player {
   coins: number;
   charms: Record<string, number>;
   relics: string[];
+  curses: string[];
   charId: string;
   weaponId: string;
   angle: number;
@@ -204,6 +205,7 @@ export function createPlayer(): Player {
     coins: 0,
     charms: {},
     relics: [],
+    curses: [],
     charId: DEFAULT_CHARACTER,
     weaponId: 'shortsword',
     angle: Math.PI / 2,
@@ -261,6 +263,12 @@ export function recompute(player: Player): void {
     s.dashCdMax *= 0.7;
   }
 
-  player.maxHp = s.maxHp;
+  // 诅咒的静态影响
+  const cursed = (id: string): boolean => (player.curses ?? []).includes(id);
+  if (cursed('glasscannon')) { s.damage *= 1.6; s.maxHp -= 4; }
+  if (cursed('berserk')) s.attackSpeed *= 1.5;
+  if (cursed('hungry')) { s.range += 6; s.crit += 0.15; }
+
+  player.maxHp = Math.max(2, s.maxHp);
   player.hp = Math.min(player.hp, player.maxHp);
 }

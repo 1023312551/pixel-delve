@@ -40,6 +40,10 @@ export interface RunSave {
   maxHp: number;
   charms: Record<string, number>;
   relics: string[];
+  /** 本局世界主题 */
+  themeId?: string;
+  /** 已承受的诅咒 */
+  curses?: string[];
   savedAt: number;
 }
 
@@ -119,6 +123,8 @@ function parseRun(data: Partial<RunSave> | null): RunSave | null {
     maxHp: data.maxHp ?? 6,
     charms: data.charms && typeof data.charms === 'object' ? data.charms : {},
     relics: Array.isArray(data.relics) ? data.relics.filter((r) => typeof r === 'string') : [],
+    themeId: typeof data.themeId === 'string' ? data.themeId : undefined,
+    curses: Array.isArray(data.curses) ? data.curses.filter((r) => typeof r === 'string') : undefined,
     savedAt: data.savedAt ?? 0,
   };
 }
@@ -145,7 +151,7 @@ export function firstEmptySlot(): number {
   return -1;
 }
 
-export function saveRun(slot: number, player: Player, floorNum: number, kills: number, runTime: number): void {
+export function saveRun(slot: number, player: Player, floorNum: number, kills: number, runTime: number, themeId?: string): void {
   const run: RunSave = {
     version: SAVE_VERSION,
     floorNum,
@@ -158,6 +164,8 @@ export function saveRun(slot: number, player: Player, floorNum: number, kills: n
     maxHp: player.maxHp,
     charms: { ...player.charms },
     relics: [...(player.relics ?? [])],
+    themeId,
+    curses: [...(player.curses ?? [])],
     savedAt: Date.now(),
   };
   writeJson(runKey(slot), run);
