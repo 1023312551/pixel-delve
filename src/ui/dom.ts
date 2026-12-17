@@ -46,6 +46,7 @@ export interface Ui {
   settingsCloseBtn: HTMLButtonElement;
   codexBtn: HTMLButtonElement;
   pauseCodexBtn: HTMLButtonElement;
+  saveQuitBtn: HTMLButtonElement;
   codexCloseBtn: HTMLButtonElement;
   codexScreen: HTMLElement;
   codexTabs: HTMLElement;
@@ -87,6 +88,7 @@ export function getUi(): Ui {
     settingsCloseBtn: $('settingsCloseBtn') as HTMLButtonElement,
     codexBtn: $('codexBtn') as HTMLButtonElement,
     pauseCodexBtn: $('pauseCodexBtn') as HTMLButtonElement,
+    saveQuitBtn: $('saveQuitBtn') as HTMLButtonElement,
     codexCloseBtn: $('codexCloseBtn') as HTMLButtonElement,
     codexScreen: $('codexScreen'),
     codexTabs: $('codexTabs'),

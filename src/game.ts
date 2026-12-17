@@ -204,6 +204,8 @@ function startRun(): void {
   state.mode = 'playing';
   UI.resetHudCache();
   generateFloor();
+  // 立即存档，保证刚开局就退出也能续玩
+  saveRun(currentSlot, player, state.floorNum, state.kills, state.runTime);
   UI.hideOverlay(ui);
   updateCamera(player.x, player.y);
   UI.updateHud(ui, player, state.floorNum, state.bestFloor, state.boss, Boolean(state.dungeon?.isBossFloor));
@@ -801,6 +803,14 @@ function closeCodex(): void {
 }
 ui.codexBtn.addEventListener('click', () => openCodex('title'));
 ui.pauseCodexBtn.addEventListener('click', () => openCodex('pause'));
+ui.saveQuitBtn.addEventListener('click', () => {
+  // 保存当前进度并回到标题界面
+  if (currentSlot >= 0) saveRun(currentSlot, player, state.floorNum, state.kills, state.runTime);
+  state.mode = 'title';
+  refreshSlots();
+  UI.showScreen(ui, ui.titleScreen);
+  showToast('本局已保存，可随时继续');
+});
 ui.codexCloseBtn.addEventListener('click', closeCodex);
 
 AudioFX.volume = settings.sfxVolume * settings.volume;
