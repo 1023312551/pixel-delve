@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-16T08:49:26.476Z",
-  "version": 2,
+  "generatedAt": "2026-12-17T00:51:22.472Z",
+  "version": "2.1",
   "tool": "Arachne 阿拉克涅 CLI (D:\\Arachne\\bin\\arachne.exe)",
   "pixelArt": {
     "alreadyPixelated": true,
@@ -30,7 +30,9 @@
   "usage": {
     "sprites1x": "public/sprites/<name>.png —— 已像素化的最终尺寸（128/96/256）",
     "spritesHD": "public/sprites/hd/<name>.png —— 4x 最近邻放大（512/384/1024）",
-    "models": "public/models/<name>.glb —— 同造型的未像素化源模型"
+    "models": "public/models/<name>.glb —— 同造型的未像素化源模型",
+    "weapons1x": "public/sprites/weapon-<id>.png（待机）与 public/sprites/weapon-<id>-swing.png（挥击）",
+    "weaponsHD": "public/sprites/hd/weapon-<id>(-swing).png —— 4x 最近邻放大（128x128）"
   },
   "assets": [
     {
@@ -641,5 +643,606 @@
         "TentacleInner_L_Tip"
       ]
     }
-  ]
+  ],
+  "weapons": {
+    "note": "第三批：9 把武器，每把待机 + 挥击两张（32x32，像素化 + 调色板量化 + 1 格深色描边，与角色同一相机/灯光/像素化流程）。已像素化，请勿再次降采样/量化。",
+    "facing": "水平向右（+X）",
+    "pivotPx": [
+      9.5,
+      22.5
+    ],
+    "pivotNorm": [
+      0.296875,
+      0.703125
+    ],
+    "pivotCell": [
+      9,
+      22
+    ],
+    "pivotNote": "握把/旋转支点在画布 (9.5, 22.5) 像素，即约 (30%, 70%)；1 像素格 = 1 游戏逻辑像素，显示尺寸 32 逻辑像素。",
+    "drawHint": "ctx.imageSmoothingEnabled=false; ctx.save(); ctx.translate(pivotX, pivotY); ctx.rotate(angle); ctx.drawImage(img, -9.5, -22.5, 32, 32); ctx.restore();",
+    "swingNote": "挥击帧已把武器绕握把上抬 10~30 度并带弧光/速度线；与待机帧共用同一支点。",
+    "displayLogicalPx": 32,
+    "assets": [
+      {
+        "id": "staff",
+        "name": "奥术法杖",
+        "idle": "sprites/weapon-staff.png",
+        "swing": "sprites/weapon-staff-swing.png",
+        "hdIdle": "sprites/hd/weapon-staff.png",
+        "hdSwing": "sprites/hd/weapon-staff-swing.png",
+        "size": 32,
+        "hdSize": 128,
+        "grid": 32,
+        "cellPx": 1,
+        "hdCellPx": 4,
+        "displayLogicalPx": 32,
+        "outline": "#2A0E2A",
+        "idleInfo": {
+          "bbox": [
+            7,
+            19,
+            32,
+            26
+          ],
+          "pivotCellOpaque": true,
+          "palette": [
+            "#F9C682",
+            "#CACEA7",
+            "#F998D6",
+            "#E39889",
+            "#F382CC",
+            "#B16E51",
+            "#9B5E38",
+            "#86541F",
+            "#68401C",
+            "#281035",
+            "#FFFFFF",
+            "#FF8AD8",
+            "#7FF3FF",
+            "#FFC857"
+          ]
+        },
+        "swingInfo": {
+          "bbox": [
+            7,
+            14,
+            31,
+            25
+          ],
+          "pivotCellOpaque": true,
+          "palette": [
+            "#F9CDB9",
+            "#F9A5B8",
+            "#D6BE98",
+            "#F588CF",
+            "#BE775C",
+            "#AD6948",
+            "#99632C",
+            "#93592F",
+            "#70451E",
+            "#2F163A",
+            "#FFFFFF",
+            "#FF8AD8",
+            "#7FF3FF",
+            "#FFC857"
+          ]
+        }
+      },
+      {
+        "id": "bow",
+        "name": "游侠长弓",
+        "idle": "sprites/weapon-bow.png",
+        "swing": "sprites/weapon-bow-swing.png",
+        "hdIdle": "sprites/hd/weapon-bow.png",
+        "hdSwing": "sprites/hd/weapon-bow-swing.png",
+        "size": 32,
+        "hdSize": 128,
+        "grid": 32,
+        "cellPx": 1,
+        "hdCellPx": 4,
+        "displayLogicalPx": 32,
+        "outline": "#0E2A24",
+        "idleInfo": {
+          "bbox": [
+            7,
+            13,
+            28,
+            32
+          ],
+          "pivotCellOpaque": true,
+          "palette": [
+            "#F1E5C9",
+            "#DDE5F5",
+            "#EADAB2",
+            "#D4B484",
+            "#727659",
+            "#9F6634",
+            "#936131",
+            "#B6563A",
+            "#7A572F",
+            "#664319",
+            "#FFFFFF",
+            "#FFC857",
+            "#E8483A",
+            "#E8D5A0"
+          ]
+        },
+        "swingInfo": {
+          "bbox": [
+            7,
+            13,
+            31,
+            32
+          ],
+          "pivotCellOpaque": true,
+          "palette": [
+            "#F2EEF0",
+            "#E6E5DF",
+            "#E7DDBF",
+            "#DFC596",
+            "#7A8065",
+            "#9D6735",
+            "#906033",
+            "#B65439",
+            "#7B552D",
+            "#5A3A16",
+            "#FFFFFF",
+            "#FFC857",
+            "#E8483A",
+            "#E8D5A0"
+          ]
+        }
+      },
+      {
+        "id": "warhammer",
+        "name": "战锤",
+        "idle": "sprites/weapon-warhammer.png",
+        "swing": "sprites/weapon-warhammer-swing.png",
+        "hdIdle": "sprites/hd/weapon-warhammer.png",
+        "hdSwing": "sprites/hd/weapon-warhammer-swing.png",
+        "size": 32,
+        "hdSize": 128,
+        "grid": 32,
+        "cellPx": 1,
+        "hdCellPx": 4,
+        "displayLogicalPx": 32,
+        "outline": "#141A26",
+        "idleInfo": {
+          "bbox": [
+            7,
+            17,
+            30,
+            28
+          ],
+          "pivotCellOpaque": true,
+          "palette": [
+            "#F8F1F4",
+            "#F1F1F9",
+            "#F3EEF2",
+            "#E8E5EA",
+            "#E3D5C4",
+            "#F4C376",
+            "#EDB85A",
+            "#B2832E",
+            "#8E5B24",
+            "#45262F",
+            "#FFFFFF",
+            "#FFC857",
+            "#E2E8F2"
+          ]
+        },
+        "swingInfo": {
+          "bbox": [
+            7,
+            11,
+            28,
+            25
+          ],
+          "pivotCellOpaque": true,
+          "palette": [
+            "#F4F1F6",
+            "#F2EEF2",
+            "#EFE7E5",
+            "#F8CF8B",
+            "#E2D1B7",
+            "#F1BD68",
+            "#D5A74A",
+            "#A87C28",
+            "#925F25",
+            "#4E2D33",
+            "#FFFFFF",
+            "#FFC857",
+            "#E2E8F2"
+          ]
+        }
+      },
+      {
+        "id": "dagger",
+        "name": "双匕",
+        "idle": "sprites/weapon-dagger.png",
+        "swing": "sprites/weapon-dagger-swing.png",
+        "hdIdle": "sprites/hd/weapon-dagger.png",
+        "hdSwing": "sprites/hd/weapon-dagger-swing.png",
+        "size": 32,
+        "hdSize": 128,
+        "grid": 32,
+        "cellPx": 1,
+        "hdCellPx": 4,
+        "displayLogicalPx": 32,
+        "outline": "#141024",
+        "idleInfo": {
+          "bbox": [
+            7,
+            18,
+            21,
+            27
+          ],
+          "pivotCellOpaque": true,
+          "palette": [
+            "#EEF0F8",
+            "#EBEBF4",
+            "#E3EAF7",
+            "#D6E9F9",
+            "#DFE1EB",
+            "#CDDEF3",
+            "#E2C690",
+            "#D1B16D",
+            "#7C5A32",
+            "#2B1037",
+            "#FFFFFF",
+            "#FFC857",
+            "#7FF3FF"
+          ]
+        },
+        "swingInfo": {
+          "bbox": [
+            6,
+            16,
+            21,
+            27
+          ],
+          "pivotCellOpaque": true,
+          "palette": [
+            "#F3F1F5",
+            "#E8EDF8",
+            "#E4E5EE",
+            "#D6E8F9",
+            "#D7DFF0",
+            "#C0DEF5",
+            "#E4CA99",
+            "#DBB76D",
+            "#846035",
+            "#33153D",
+            "#FFFFFF",
+            "#FFC857",
+            "#7FF3FF"
+          ]
+        }
+      },
+      {
+        "id": "longsword",
+        "name": "长剑",
+        "idle": "sprites/weapon-longsword.png",
+        "swing": "sprites/weapon-longsword-swing.png",
+        "hdIdle": "sprites/hd/weapon-longsword.png",
+        "hdSwing": "sprites/hd/weapon-longsword-swing.png",
+        "size": 32,
+        "hdSize": 128,
+        "grid": 32,
+        "cellPx": 1,
+        "hdCellPx": 4,
+        "displayLogicalPx": 32,
+        "outline": "#141A26",
+        "idleInfo": {
+          "bbox": [
+            7,
+            18,
+            28,
+            27
+          ],
+          "pivotCellOpaque": true,
+          "palette": [
+            "#EFEEF6",
+            "#E9ECF7",
+            "#E5E7F2",
+            "#DBE6F8",
+            "#DCE2F2",
+            "#C9E4F7",
+            "#E8D5AD",
+            "#C4D5E7",
+            "#D2B36B",
+            "#50352F",
+            "#FFFFFF",
+            "#FFC857",
+            "#7FF3FF",
+            "#D9F0FF"
+          ]
+        },
+        "swingInfo": {
+          "bbox": [
+            7,
+            14,
+            28,
+            25
+          ],
+          "pivotCellOpaque": true,
+          "palette": [
+            "#F2EFF4",
+            "#E9EBF6",
+            "#E5E7F2",
+            "#D9E7F9",
+            "#DCE3F3",
+            "#B9E5F7",
+            "#E6D4B1",
+            "#BBD5E8",
+            "#CEAD5E",
+            "#4E332C",
+            "#FFFFFF",
+            "#FFC857",
+            "#7FF3FF",
+            "#D9F0FF"
+          ]
+        }
+      },
+      {
+        "id": "scythe",
+        "name": "巨镰",
+        "idle": "sprites/weapon-scythe.png",
+        "swing": "sprites/weapon-scythe-swing.png",
+        "hdIdle": "sprites/hd/weapon-scythe.png",
+        "hdSwing": "sprites/hd/weapon-scythe-swing.png",
+        "size": 32,
+        "hdSize": 128,
+        "grid": 32,
+        "cellPx": 1,
+        "hdCellPx": 4,
+        "displayLogicalPx": 32,
+        "outline": "#1A102B",
+        "idleInfo": {
+          "bbox": [
+            8,
+            20,
+            32,
+            30
+          ],
+          "pivotCellOpaque": true,
+          "palette": [
+            "#BEB3CA",
+            "#C986F2",
+            "#C580F5",
+            "#BC7BF5",
+            "#BC74E3",
+            "#A75FDE",
+            "#472F61",
+            "#34214D",
+            "#2C1741",
+            "#210D36",
+            "#FFFFFF",
+            "#FFC857",
+            "#7FF3FF",
+            "#C77DFF"
+          ]
+        },
+        "swingInfo": {
+          "bbox": [
+            8,
+            15,
+            32,
+            24
+          ],
+          "pivotCellOpaque": true,
+          "palette": [
+            "#C4E6F0",
+            "#D3B9C5",
+            "#C497E3",
+            "#C884F5",
+            "#C27BF4",
+            "#B777EC",
+            "#8650AE",
+            "#3A264F",
+            "#301B45",
+            "#250F36",
+            "#FFFFFF",
+            "#FFC857",
+            "#7FF3FF",
+            "#C77DFF"
+          ]
+        }
+      },
+      {
+        "id": "spear",
+        "name": "长枪",
+        "idle": "sprites/weapon-spear.png",
+        "swing": "sprites/weapon-spear-swing.png",
+        "hdIdle": "sprites/hd/weapon-spear.png",
+        "hdSwing": "sprites/hd/weapon-spear-swing.png",
+        "size": 32,
+        "hdSize": 128,
+        "grid": 32,
+        "cellPx": 1,
+        "hdCellPx": 4,
+        "displayLogicalPx": 32,
+        "outline": "#1E140E",
+        "idleInfo": {
+          "bbox": [
+            8,
+            20,
+            31,
+            25
+          ],
+          "pivotCellOpaque": true,
+          "palette": [
+            "#EEEEF5",
+            "#E1E9F5",
+            "#D9C6B3",
+            "#E56550",
+            "#A16933",
+            "#935F2C",
+            "#B15531",
+            "#D7412E",
+            "#633C23",
+            "#291036",
+            "#FFFFFF",
+            "#FFC857",
+            "#E8483A"
+          ]
+        },
+        "swingInfo": {
+          "bbox": [
+            8,
+            17,
+            32,
+            24
+          ],
+          "pivotCellOpaque": true,
+          "palette": [
+            "#F7F1F1",
+            "#EEEDF3",
+            "#DFE2EA",
+            "#C0926C",
+            "#A26231",
+            "#DF5843",
+            "#895723",
+            "#DB4030",
+            "#6D431E",
+            "#2C1337",
+            "#FFFFFF",
+            "#FFC857",
+            "#E8483A"
+          ]
+        }
+      },
+      {
+        "id": "rapier",
+        "name": "细剑",
+        "idle": "sprites/weapon-rapier.png",
+        "swing": "sprites/weapon-rapier-swing.png",
+        "hdIdle": "sprites/hd/weapon-rapier.png",
+        "hdSwing": "sprites/hd/weapon-rapier-swing.png",
+        "size": 32,
+        "hdSize": 128,
+        "grid": 32,
+        "cellPx": 1,
+        "hdCellPx": 4,
+        "displayLogicalPx": 32,
+        "outline": "#141A26",
+        "idleInfo": {
+          "bbox": [
+            7,
+            19,
+            29,
+            26
+          ],
+          "pivotCellOpaque": true,
+          "palette": [
+            "#EAEDF8",
+            "#ECECF3",
+            "#E2E5F0",
+            "#D6E8F8",
+            "#D3E3F7",
+            "#CFDDF1",
+            "#F3C464",
+            "#CAC0AE",
+            "#BA9132",
+            "#3A212B",
+            "#FFFFFF",
+            "#FFC857",
+            "#D9F0FF"
+          ]
+        },
+        "swingInfo": {
+          "bbox": [
+            7,
+            17,
+            31,
+            26
+          ],
+          "pivotCellOpaque": true,
+          "palette": [
+            "#F7F1F1",
+            "#EFEFF5",
+            "#E8E9F2",
+            "#DCE6F7",
+            "#D3E5F8",
+            "#D1DFF3",
+            "#F2C466",
+            "#C9D0DF",
+            "#BD963B",
+            "#3B222B",
+            "#FFFFFF",
+            "#FFC857",
+            "#D9F0FF"
+          ]
+        }
+      },
+      {
+        "id": "voidfang",
+        "name": "深渊之牙",
+        "idle": "sprites/weapon-voidfang.png",
+        "swing": "sprites/weapon-voidfang-swing.png",
+        "hdIdle": "sprites/hd/weapon-voidfang.png",
+        "hdSwing": "sprites/hd/weapon-voidfang-swing.png",
+        "size": 32,
+        "hdSize": 128,
+        "grid": 32,
+        "cellPx": 1,
+        "hdCellPx": 4,
+        "displayLogicalPx": 32,
+        "outline": "#140A24",
+        "idleInfo": {
+          "bbox": [
+            7,
+            17,
+            25,
+            26
+          ],
+          "pivotCellOpaque": true,
+          "palette": [
+            "#80E4F7",
+            "#77BFF5",
+            "#B17FF5",
+            "#DF5CE8",
+            "#7958F4",
+            "#9E3BD4",
+            "#6533E1",
+            "#4E24B2",
+            "#46199E",
+            "#360D7E",
+            "#FFFFFF",
+            "#FF5AE8",
+            "#FF8AD8",
+            "#7FF3FF",
+            "#FFC857"
+          ]
+        },
+        "swingInfo": {
+          "bbox": [
+            7,
+            13,
+            25,
+            25
+          ],
+          "pivotCellOpaque": true,
+          "palette": [
+            "#96E6F6",
+            "#AB95F4",
+            "#F665E8",
+            "#9561F0",
+            "#9D49EA",
+            "#A530C4",
+            "#6937E8",
+            "#512AA3",
+            "#4D1CAC",
+            "#3D108A",
+            "#FFFFFF",
+            "#FF5AE8",
+            "#FF8AD8",
+            "#7FF3FF",
+            "#FFC857"
+          ]
+        }
+      }
+    ]
+  }
 }

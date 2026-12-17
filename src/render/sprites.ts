@@ -3,7 +3,7 @@
 import type { Enemy } from '../entities/types';
 import type { Player } from '../entities/player';
 import { rect, ellipse } from './canvas';
-import { drawSprite } from './assets';
+import { drawSprite, drawWeaponSprite } from './assets';
 
 const OUTLINE = '#0a0714';
 
@@ -547,8 +547,12 @@ function isRangedWeapon(id: string): boolean {
   return RANGED_WEAPONS.has(id);
 }
 
-/** 按武器类型画出不同的手持外观 */
+/** 按武器类型画出不同的手持外观：优先用精灵，缺失时回退程序化绘制 */
 function drawWeapon(ctx: CanvasRenderingContext2D, weaponId: string, pivotX: number, pivotY: number, angle: number, len: number, swingProg: number): void {
+  const swing = swingProg > 0;
+  // 有预渲染武器精灵就优先使用；shortsword 等没有精灵的走下面的程序化绘制
+  if (drawWeaponSprite(ctx, weaponId, pivotX, pivotY, angle, swing)) return;
+
   const bx = Math.cos(angle);
   const by = Math.sin(angle);
 
